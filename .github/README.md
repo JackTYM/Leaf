@@ -42,6 +42,10 @@ Sprout uses Semi Local with a loopback-only server. The manifest service at api.
 
 Fully Local requires an iOS-trusted certificate for a hostname that resolves to this device. The release IPAs omit the expired upstream certificate. [Backloop](https://backloop.dev/) has discontinued its certificate service. The iDevice method in Leaf requires pairing and a tunnel.
 
+### Diagnose Fully Local
+
+Under **Settings → Installation**, select **Server → Fully Local** and tap **Test Local HTTPS**. Leaf checks the files and certificate dates, then requests a temporary health endpoint using the configured hostname and normal iOS trust checks. No IPA is served by the test. After a real Fully Local attempt, **Last Fully Local install** shows the latest stage. Sprout handoffs and Semi Local installs use a separate path.
+
 ## Build
 
 Clone with submodules, open `Feather.xcodeproj` in Xcode, and select the Feather scheme. Build the companion with the Sprout scheme in `Sprout.xcodeproj`. The internal project name is retained for compatibility. The [vector icon](Leaf.svg) was redrawn from a ChatGPT Image concept.

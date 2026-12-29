@@ -12,6 +12,9 @@ import NimbleViews
 struct ServerView: View {
 	@AppStorage("Feather.ipFix") private var _ipFix: Bool = false
 	@AppStorage("Feather.serverMethod") private var _serverMethod: Int = 0
+	@AppStorage(LocalHTTPSCheck.lastAttempt) private var lastAttempt = ""
+	@State private var report = ""
+	@State private var testing = false
 	private let _serverMethods: [String] = [.localized("Fully Local"), .localized("Semi Local")]
 	
 	// MARK: Body
@@ -29,8 +32,30 @@ struct ServerView: View {
 			
 			if _serverMethod == 0 {
 				Section("Fully Local") {
-					Label(ServerInstaller.hasTLSFiles ? "HTTPS files found" : "HTTPS files missing",
-						  systemImage: ServerInstaller.hasTLSFiles ? "doc.badge.gearshape" : "exclamationmark.triangle")
+					Button {
+						testing = true
+						report = ""
+						Task {
+							report = await LocalHTTPSCheck.run()
+							testing = false
+						}
+					} label: {
+						if testing {
+							ProgressView("Checking HTTPS…")
+						} else {
+							Label("Test Local HTTPS", systemImage: "stethoscope")
+						}
+					}
+					.disabled(testing)
+					if !report.isEmpty {
+						Text(report).font(.footnote).textSelection(.enabled)
+					}
+					if !lastAttempt.isEmpty {
+						VStack(alignment: .leading, spacing: 4) {
+							Text("Last Fully Local install").font(.subheadline.bold())
+							Text(lastAttempt).font(.footnote).textSelection(.enabled)
+						}
+					}
 					Text("Fully Local requires an iOS-trusted certificate for a hostname that resolves to this device. Leaf looks for server.crt, server.pem and commonName.txt in its Documents folder. The previous certificate service has closed.")
 						.font(.footnote).foregroundStyle(.secondary)
 				}

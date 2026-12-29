@@ -75,6 +75,17 @@ struct InstallPreviewView: View {
 			if let installer { SafariRepresentableView(url: installer.pageEndpoint).ignoresSafeArea() }
 		}
 		.onReceive(viewModel.$status) { newStatus in
+			if installer != nil, _serverMethod == 0 {
+				switch newStatus {
+				case .sendingManifest: LocalHTTPSCheck.record("iOS requested the manifest. Waiting for the IPA request.")
+				case .sendingPayload: LocalHTTPSCheck.record("iOS requested the IPA.")
+				case .installing: LocalHTTPSCheck.record("IPA sent. Waiting for installation.")
+				case .completed(.success): LocalHTTPSCheck.record("Installer reported completion.")
+				case .completed(.failure), .broken:
+					LocalHTTPSCheck.record(unconfirmed ? "IPA sent. Couldn’t confirm installation." : "Transfer or installation failed.")
+				default: break
+				}
+			}
 			if case .completed(.success) = newStatus {
 				RepositoryStore.shared.installationFinished(app)
 				onSuccess?()
@@ -112,7 +123,7 @@ struct InstallPreviewView: View {
 			}
 			Button("Cancel", role: .cancel) { dismiss() }
 		} message: {
-			Text("Leaf has no local HTTPS certificate. Switching to Semi Local sends app metadata and the local download URL to api.palera.in for the install manifest. The IPA stays on your device.")
+			Text("HTTPS files are missing. Run Test Local HTTPS in Settings → Installation for details. Switching to Semi Local sends app metadata and the local download URL to api.palera.in for the install manifest. The IPA stays on your device.")
 		}
 		.task(id: updateFile) {
 			if let updateFile, app.identifier == SproutHandoff.leafID {
@@ -173,11 +184,14 @@ struct InstallPreviewView: View {
 		let canOpenSprout = selfUpdate && app.identifier == SproutHandoff.leafID &&
 			UIApplication.shared.canOpenURL(InstalledApp.sproutURL)
 		let handoff = selfUpdate && (canOpenSprout || _installationMethod == 0)
-		if !isSharing && !handoff && _installationMethod == 0 && _serverMethod == 0 && !ServerInstaller.hasTLSFiles {
+		let fullyLocal = !isSharing && !handoff && _installationMethod == 0 && _serverMethod == 0
+		if fullyLocal && !ServerInstaller.hasTLSFiles {
+			LocalHTTPSCheck.record("Missing HTTPS files. Run Test Local HTTPS for details.")
 			missingTLS = true
 			return
 		}
 
+		if fullyLocal { LocalHTTPSCheck.record("Preparing the IPA.") }
 		Task.detached {
 			do {
 				let handler = await ArchiveHandler(app: app, viewModel: viewModel)
@@ -192,12 +206,24 @@ struct InstallPreviewView: View {
 				} else if await !isSharing {
 					if await _installationMethod == 0 {
 						try await MainActor.run {
-							let server = try ServerInstaller(app: app, viewModel: viewModel)
+							let server: ServerInstaller
+							do {
+								server = try ServerInstaller(app: app, viewModel: viewModel)
+							} catch {
+								if fullyLocal { LocalHTTPSCheck.record("Local server setup failed. Run Test Local HTTPS.") }
+								throw error
+							}
 							server.packageUrl = packageUrl
 							installer = server
 							viewModel.status = .ready
 							if _serverMethod == 0 {
-								UIApplication.shared.open(URL(string: server.iTunesLink)!)
+								LocalHTTPSCheck.record("Server started. Waiting for the manifest request.")
+								UIApplication.shared.open(URL(string: server.iTunesLink)!) { opened in
+									if !opened {
+										LocalHTTPSCheck.record("iOS declined to open the installation link.")
+										viewModel.status = .broken(URLError(.unsupportedURL))
+									}
+								}
 							} else {
 								_isWebviewPresenting = true
 							}
