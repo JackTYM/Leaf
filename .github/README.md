@@ -40,7 +40,7 @@ Confirm **Install Leaf** in Sprout and keep it open during the transfer. Sprout 
 
 Sprout uses Semi Local with a loopback-only server. The manifest service at api.palera.in receives the app name, bundle ID, version and local download URL. The IPA stays on the device. This requires internet access. On Leaf 1.0.0, try **Only use localhost address** when using cellular data.
 
-Fully Local requires an iOS-trusted certificate for a hostname that resolves to this device. The release IPAs omit the expired upstream certificate. [Backloop](https://backloop.dev/) has discontinued its certificate service. The iDevice method in Leaf requires pairing and a tunnel.
+Fully Local requires an iOS-trusted certificate for a hostname that resolves to this device. Leaf downloads the archived Backloop pack on the first Fully Local install when no files are present. You can also tap **Update SSL Certificates** in Settings → Installation → Fully Local. [Backloop](https://backloop.dev/) stopped issuing certificates. The shared certificate expired on October 29, 2026, so iOS may reject it. Leaf leaves system trust checks enabled. Custom files in Documents take priority and are never overwritten. The iDevice method in Leaf requires pairing and a tunnel.
 
 ### Diagnose Fully Local
 

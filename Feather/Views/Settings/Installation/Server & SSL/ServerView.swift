@@ -15,6 +15,7 @@ struct ServerView: View {
 	@AppStorage(LocalHTTPSCheck.lastAttempt) private var lastAttempt = ""
 	@State private var report = ""
 	@State private var testing = false
+	@State private var downloading = false
 	private let _serverMethods: [String] = [.localized("Fully Local"), .localized("Semi Local")]
 	
 	// MARK: Body
@@ -33,6 +34,26 @@ struct ServerView: View {
 			if _serverMethod == 0 {
 				Section("Fully Local") {
 					Button {
+						downloading = true
+						report = ""
+						Task {
+							defer { downloading = false }
+							if ServerInstaller.hasCustomTLS {
+								report = "Custom HTTPS files in Documents take priority. Move them out before downloading the Backloop pack."
+								return
+							}
+							do { report = try await LocalHTTPSCheck.download() }
+							catch { report = "Couldn’t download or validate the Backloop pack. Existing files were kept." }
+						}
+					} label: {
+						if downloading {
+							ProgressView("Downloading certificates…")
+						} else {
+							Label("Update SSL Certificates", systemImage: "arrow.down.doc")
+						}
+					}
+					.disabled(testing || downloading)
+					Button {
 						testing = true
 						report = ""
 						Task {
@@ -46,7 +67,7 @@ struct ServerView: View {
 							Label("Test Local HTTPS", systemImage: "stethoscope")
 						}
 					}
-					.disabled(testing)
+					.disabled(testing || downloading)
 					if !report.isEmpty {
 						Text(report).font(.footnote).textSelection(.enabled)
 					}
@@ -56,7 +77,7 @@ struct ServerView: View {
 							Text(lastAttempt).font(.footnote).textSelection(.enabled)
 						}
 					}
-					Text("Fully Local requires an iOS-trusted certificate for a hostname that resolves to this device. Leaf looks for server.crt, server.pem and commonName.txt in its Documents folder. The previous certificate service has closed.")
+					Text("Leaf downloads the shared Backloop pack on the first Fully Local install if needed. The archived certificate has expired and iOS may reject it. Custom files in Documents take priority.")
 						.font(.footnote).foregroundStyle(.secondary)
 				}
 			} else {

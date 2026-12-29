@@ -25,6 +25,8 @@ struct InstallPreviewView: View {
 	@State private var installer: ServerInstaller?
 	@State private var updateFile: URL?
 	@State private var missingTLS = false
+	@State private var certificateTask: Task<Void, Never>?
+	@State private var certificateIssue = ""
 	
 	@State var isSharing: Bool
 	
@@ -52,7 +54,9 @@ struct InstallPreviewView: View {
 		}()
 		
 		ZStack {
-			if let updateFile {
+			if certificateTask != nil {
+				ProgressView("Downloading SSL certificates…")
+			} else if let updateFile {
 				VStack(spacing: 12) {
 					Text("Update Leaf with Sprout").font(.headline)
 					Text("Confirm the update in Sprout. If it didn’t open, use the share sheet or install Sprout from the Leaf source.")
@@ -123,7 +127,7 @@ struct InstallPreviewView: View {
 			}
 			Button("Cancel", role: .cancel) { dismiss() }
 		} message: {
-			Text("HTTPS files are missing. Run Test Local HTTPS in Settings → Installation for details. Switching to Semi Local sends app metadata and the local download URL to api.palera.in for the install manifest. The IPA stays on your device.")
+			Text("\(certificateIssue) See Settings → Installation for details. Switching to Semi Local sends app metadata and the local download URL to api.palera.in for the install manifest. The IPA stays on your device.")
 		}
 		.task(id: updateFile) {
 			if let updateFile, app.identifier == SproutHandoff.leafID {
@@ -143,6 +147,8 @@ struct InstallPreviewView: View {
 		#endif
 		
 		.onDisappear {
+			certificateTask?.cancel()
+			certificateTask = nil
 			RepositoryStore.shared.refreshInstalled()
 			progressTask?.cancel()
 			progressTask = nil
@@ -186,8 +192,27 @@ struct InstallPreviewView: View {
 		let handoff = selfUpdate && (canOpenSprout || _installationMethod == 0)
 		let fullyLocal = !isSharing && !handoff && _installationMethod == 0 && _serverMethod == 0
 		if fullyLocal && !ServerInstaller.hasTLSFiles {
-			LocalHTTPSCheck.record("Missing HTTPS files. Run Test Local HTTPS for details.")
-			missingTLS = true
+			guard certificateTask == nil else { return }
+			if ServerInstaller.hasCustomTLS {
+				certificateIssue = "The custom HTTPS files in Documents are incomplete."
+				LocalHTTPSCheck.record(certificateIssue)
+				missingTLS = true
+				return
+			}
+			certificateTask = Task { @MainActor in
+				defer { certificateTask = nil }
+				do {
+					let result = try await LocalHTTPSCheck.download()
+					guard !Task.isCancelled else { return }
+					LocalHTTPSCheck.record(result)
+					_install()
+				} catch {
+					guard !Task.isCancelled else { return }
+					certificateIssue = "Couldn’t download or validate the Backloop pack."
+					LocalHTTPSCheck.record(certificateIssue)
+					missingTLS = true
+				}
+			}
 			return
 		}
 

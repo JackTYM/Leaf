@@ -34,7 +34,8 @@ extension ServerInstaller {
 		
 		app.http.server.configuration.hostname = sni()
 		app.http.server.configuration.tcpNoDelay = true
-		app.http.server.configuration.address = .hostname(sni() == "127.0.0.1" ? "127.0.0.1" : "0.0.0.0", port: port)
+		let loopback = sni() == "127.0.0.1" || sni() == "*.backloop.dev"
+		app.http.server.configuration.address = .hostname(loopback ? "127.0.0.1" : "0.0.0.0", port: port)
 		app.http.server.configuration.port = port
 		app.routes.defaultMaxBodySize = "128mb"
 		app.routes.caseInsensitive = false
@@ -89,23 +90,24 @@ extension ServerInstaller {
 			getUrl("commonName", ext: "txt") != nil
 	}
 
-	static func getUrl(_ name: String, ext: String) -> URL? {
-		let fileManager = FileManager.default
-		
-		let documentsURL = URL.documentsDirectory.appendingPathComponent("\(name).\(ext)")
-		let bundlesURL = Bundle.main.url(forResource: name, withExtension: ext)
-		
-		if fileManager.fileExists(atPath: documentsURL.path) {
-			return documentsURL
-		}
-		
-		if let bundlesURL, fileManager.fileExists(atPath: bundlesURL.path) {
-			return bundlesURL
-		}
-		
-		return nil
+	static var managedTLS: URL {
+		URL.applicationSupportDirectory.appendingPathComponent("LeafHTTPS", isDirectory: true)
 	}
-	
+
+	// Never combine a user-supplied certificate with a downloaded key.
+	static var hasCustomTLS: Bool {
+		["server.crt", "server.pem", "commonName.txt"].contains {
+			FileManager.default.fileExists(atPath: URL.documentsDirectory.appendingPathComponent($0).path)
+		}
+	}
+
+	static func getUrl(_ name: String, ext: String) -> URL? {
+		let directory = hasCustomTLS ? URL.documentsDirectory : managedTLS
+		let url = directory.appendingPathComponent("\(name).\(ext)")
+		if FileManager.default.fileExists(atPath: url.path) { return url }
+		return hasCustomTLS ? nil : Bundle.main.url(forResource: name, withExtension: ext)
+	}
+
 	static func getLocalAddress() -> String? {
 		var address: String?
 		var ifaddr: UnsafeMutablePointer<ifaddrs>?
