@@ -20,9 +20,11 @@ You can also [download the IPA](https://github.com/JackTYM/Leaf/releases/latest/
 
 1. Import your signing certificate and provisioning profile in Leaf and select a working installation method.
 2. Add your repository under **Sources** and tap **Install** on an app. Leaf downloads the IPA, checks its bundle ID, signs it, and opens the installer. Confirm any iOS prompts.
-3. Open **Library → Updates** and tap **Update**. Pull down to check again. Leaf compares repo versions with the versions reported by iOS.
+3. Pull down in **Library** to check for updates. Available updates appear at the top. Tap **Update** or **Update All** for two or more apps. Approve each iOS prompt. Leaf updates itself last. Dismissing the sheet stops the queue.
 
-**Library → Installed** shows one entry per installed bundle ID known to Leaf. Leaf checks again when you return to the app. This uses private iOS installation metadata, so apps may be missing if iOS restricts access.
+Leaf remembers the installed version, repository, signed bundle ID and selected certificate reference separately from the IPA files. For repository installs, Leaf adds a URL scheme when a slot is available so it can check whether iOS registered that build. It preserves existing schemes and respects **Remove URL Schemes**. Without a free slot Leaf relies on installer completion. Removing an app outside Leaf may leave a saved record. Swipe left on an unverified entry to remove it.
+
+For apps installed before tracking was available, long-press the correct signed version in **IPA Files** and choose **Mark as Installed**.
 
 Tap the folder in Library to manage **IPA Files**, including manual imports, signing, and exports. Saved files are separate from installed apps. Long-press **Install** for **Download Only**.
 
@@ -38,7 +40,7 @@ Confirm **Install Leaf** in Sprout and keep it open during the transfer. Sprout 
 
 Sprout uses Semi Local with a loopback-only server. The manifest service at api.palera.in receives the app name, bundle ID, version and local download URL. The IPA stays on the device. This requires internet access. On Leaf 1.0.0, try **Only use localhost address** when using cellular data.
 
-Fully Local requires a valid TLS certificate. The release IPAs omit the expired upstream certificate. The iDevice method in Leaf requires pairing and a tunnel.
+Fully Local requires an iOS-trusted certificate for a hostname that resolves to this device. The release IPAs omit the expired upstream certificate. [Backloop](https://backloop.dev/) has discontinued its certificate service. The iDevice method in Leaf requires pairing and a tunnel.
 
 ## Build
 
@@ -49,7 +51,6 @@ Clone with submodules, open `Feather.xcodeproj` in Xcode, and select the Feather
 - [C (@claration)](https://github.com/claration) created Feather. [Asami](https://github.com/Nyasami) contributed to Feather’s development, and [Lakhan Lothiyi](https://github.com/llsc12) worked on AltStore repository support.
 - [ZIPFoundation](https://github.com/weichsel/ZIPFoundation) reads the app metadata in Sprout.
 - [idevice](https://github.com/jkcoxson/idevice) provides device communication for installation.
-- [backloop.dev](https://backloop.dev/) provides local HTTPS certificates.
 - [Vapor](https://github.com/vapor/vapor) powers the local web server, with setup code from [Asspp](https://github.com/Lakr233/Asspp).
 - [Zsign](https://github.com/zhlynn/zsign) powers on-device signing.
 - [LiveContainer](https://github.com/LiveContainer/LiveContainer) contributed fixes and guidance.

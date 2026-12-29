@@ -18,9 +18,10 @@ final class SourcesViewModel: ObservableObject {
 	
 	private let _dataService = NBFetchService()
 	
-	var isFinished = true
+	@Published private(set) var isFinished = true
 	@Published var sources: [AltSource: ASRepository] = [:]
 	
+	@MainActor
 	func fetchSources(_ sources: FetchedResults<AltSource>, refresh: Bool = false, batchSize: Int = 4) async {
 		guard isFinished else { return }
 		

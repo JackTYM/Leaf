@@ -2,42 +2,65 @@ import SwiftUI
 import CoreData
 import NimbleExtensions
 
+struct RepositoryBatch: Identifiable {
+	let id = UUID()
+	let requests: [RepositoryInstall]
+}
+
 struct RepositoryInstall: Identifiable {
 	let id = UUID()
 	let source: SourceAppProvenance
-	let previous: Signed?
+	let installedID: String?
+	let certificate: CertificatePair?
 }
 
 @MainActor
 final class RepositoryStore: ObservableObject {
 	static let shared = RepositoryStore()
-	@Published var install: RepositoryInstall?
+	@Published var install: RepositoryBatch?
 
 	@Published private(set) var installed: [InstalledApp] = []
 	private var latest: [URL: [String: AppSourceMetadata]] = [:]
 
-	// Keep a receipt only while iOS hides the installation or its version.
-	private var receipts: [String: String] {
-		get { UserDefaults.standard.dictionary(forKey: "Leaf.completedInstalls") as? [String: String] ?? [:] }
-		set { UserDefaults.standard.set(newValue, forKey: "Leaf.completedInstalls") }
+	private var history = InstallHistory.load(from: .standard) {
+		didSet { if history != oldValue { history.save(to: .standard) } }
 	}
 
-	func installationFinished(_ identifier: String?, version: String?) {
-		guard let identifier, let version, !version.isEmpty else { return }
-		receipts[identifier] = version
-		refreshInstalled()
-		// Registration may lag the installer, especially when replacing an older build.
-		Task {
-			for delay in [300, 800, 1800] {
-				try? await Task.sleep(for: .milliseconds(delay))
-				refreshInstalled()
-				if receipts[identifier] == nil { return }
-			}
+	static func registered(_ scheme: String) -> Bool {
+		guard let url = URL(string: scheme + "://open") else { return false }
+		return UIApplication.shared.canOpenURL(url)
+	}
+
+	func availableScheme() -> String? {
+		let schemes = Bundle.main.object(forInfoDictionaryKey: "LSApplicationQueriesSchemes") as? [String] ?? []
+		return history.availableScheme(in: schemes, registered: Self.registered)
+	}
+
+	private func receipt(for app: AppInfoPresentable, version: String, scheme: String? = nil) -> InstallReceipt {
+		let source = Storage.shared.sourceMetadata(for: app)
+		return InstallReceipt(version: version, name: app.name, fileID: app.uuid,
+							  sourceURL: source?.sourceRepositoryURL ?? app.source,
+							  sourceID: source?.sourceAppIdentifier, sourceVersion: source?.sourceAppVersion,
+							  certificateID: (app as? Signed)?.certificate?.uuid, scheme: scheme)
+	}
+
+	func stage(_ app: Signed, scheme: String?) {
+		guard let id = app.identifier, id != Bundle.main.bundleIdentifier, let version = app.version else { return }
+		history.stage(receipt(for: app, version: version, scheme: scheme), for: id)
+	}
+
+	func installationFinished(_ app: AppInfoPresentable) {
+		guard let id = app.identifier, let version = app.version, !version.isEmpty else { return }
+		if let pending = history.pending[id], pending.fileID == app.uuid {
+			history.confirm(pending, for: id)
+		} else if history.confirmed[id]?.fileID != app.uuid {
+			history.confirm(receipt(for: app, version: version), for: id)
 		}
+		refreshInstalled()
 	}
 
 	func forgetInstallation(_ id: String) {
-		receipts[id] = nil
+		history.forget(id)
 		refreshInstalled()
 	}
 
@@ -54,10 +77,11 @@ final class RepositoryStore: ObservableObject {
 			latest[url, default: [:]][id] = record
 		}
 
-		var saved = receipts
+		history.reconcile(registered: Self.registered)
+		var saved = history
 		let grouped = Dictionary(grouping: files, by: { $0.identifier ?? "" })
 		let sproutID = InstalledApp.sproutID
-		var ids = Set(grouped.keys)
+		var ids = Set(grouped.keys).union(saved.confirmed.keys)
 		ids.insert(sproutID)
 		if let ownID = Bundle.main.bundleIdentifier { ids.insert(ownID) }
 		installed = ids.compactMap { id -> InstalledApp? in
@@ -66,11 +90,8 @@ final class RepositoryStore: ObservableObject {
 			var reportedVersion: NSString?
 			let visible = isLeaf || LeafIsInstalled(id, &reportedVersion) ||
 				(id == sproutID && UIApplication.shared.canOpenURL(InstalledApp.sproutURL))
-			let fallback = saved[id]
-			guard visible || (id != sproutID && fallback != nil) else {
-				saved[id] = nil
-				return nil
-			}
+			var receipt = saved.confirmed[id]
+			guard visible || receipt != nil else { return nil }
 			var version = isLeaf ? Bundle.main.version : reportedVersion as String?
 			if id == sproutID, version == nil {
 				// Each Sprout release registers a scheme for its own marketing version.
@@ -82,19 +103,29 @@ final class RepositoryStore: ObservableObject {
 					version = String(scheme.dropFirst(prefix.count))
 				}
 			}
-			if version == fallback { saved[id] = nil }
-			version = version ?? fallback
 			let copies = grouped[id] ?? []
-			let file = copies.first { $0.version == version } ?? copies.first
+			version = version ?? receipt?.version
+			// Upgrade older version-only records while their signed files are still available.
+			if !isLeaf, receipt?.fileID == nil, let version,
+			   let match = copies.first(where: { $0.version == version }), saved.pending[id] == nil {
+				let upgraded = self.receipt(for: match, version: version)
+				saved.confirm(upgraded, for: id)
+				receipt = upgraded
+			}
+			let matched = receipt?.version == version ? receipt : nil
+			let file = matched?.fileID.flatMap { uuid in copies.first { $0.uuid == uuid } }
+				?? copies.first { $0.version == version }
+				?? (matched == nil ? copies.first : nil)
 			let record = file?.uuid.flatMap { metadata[$0] }
 			let official = id == SproutHandoff.leafID || id == sproutID
-			let url = record?.sourceRepositoryURL ?? file?.source ??
+			let url = matched?.sourceURL ?? record?.sourceRepositoryURL ?? file?.source ??
 				(official ? URL(string: "https://raw.githubusercontent.com/JackTYM/Leaf/main/app-repo.json") : nil)
-			return InstalledApp(id: id, name: isLeaf ? Bundle.main.name : file?.name ?? (id == sproutID ? "Sprout" : id),
+			return InstalledApp(id: id, name: isLeaf ? Bundle.main.name : matched?.name ?? file?.name ?? (id == sproutID ? "Sprout" : id),
 								version: version, file: file, sourceURL: url,
-								sourceID: record?.sourceAppIdentifier ?? id, receiptOnly: !visible)
+								sourceID: matched?.sourceID ?? record?.sourceAppIdentifier ?? id,
+								sourceVersion: matched?.sourceVersion, receiptOnly: !visible)
 		}.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-		if saved != receipts { receipts = saved }
+		history = saved
 	}
 
 	func installedApp(for source: SourceAppProvenance) -> InstalledApp? {
@@ -102,26 +133,70 @@ final class RepositoryStore: ObservableObject {
 	}
 
 	func hasUpdate(_ source: SourceAppProvenance) -> Bool {
-		source.isNewer(than: installedApp(for: source)?.version)
+		source.isNewer(than: installedApp(for: source)?.updateVersion)
 	}
 
 	func start(_ source: SourceAppProvenance, previous preferred: Signed? = nil) {
 		guard install == nil else { return }
-		var previous = preferred ?? installedApp(for: source)?.file
-		if previous == nil, let uuid = latest[source.sourceRepositoryURL]?[source.sourceAppIdentifier]?.appUUID {
+		install = RepositoryBatch(requests: [request(source, current: installedApp(for: source), preferred: preferred)])
+	}
+
+	func updateAll(_ updates: [String: SourceAppProvenance]) {
+		guard install == nil else { return }
+		let ordered = installed.sorted { $0.id != Bundle.main.bundleIdentifier && $1.id == Bundle.main.bundleIdentifier }
+		let requests = ordered.compactMap { app in
+			updates[app.id].map { request($0, current: app) }
+		}
+		if !requests.isEmpty { install = RepositoryBatch(requests: requests) }
+	}
+
+	private func request(_ source: SourceAppProvenance, current: InstalledApp?, preferred: Signed? = nil) -> RepositoryInstall {
+		var previous = preferred ?? current?.file
+		if current == nil, previous == nil, let uuid = latest[source.sourceRepositoryURL]?[source.sourceAppIdentifier]?.appUUID {
 			let fetch: NSFetchRequest<Signed> = Signed.fetchRequest()
 			fetch.predicate = NSPredicate(format: "uuid == %@", uuid)
 			fetch.fetchLimit = 1
 			previous = try? Storage.shared.context.fetch(fetch).first
 		}
-		install = RepositoryInstall(source: source, previous: previous)
+		var certificate = previous?.certificate
+		if certificate == nil, let id = current?.id, let uuid = history.confirmed[id]?.certificateID {
+			let fetch: NSFetchRequest<CertificatePair> = CertificatePair.fetchRequest()
+			fetch.predicate = NSPredicate(format: "uuid == %@", uuid)
+			fetch.fetchLimit = 1
+			certificate = try? Storage.shared.context.fetch(fetch).first
+		}
+		return RepositoryInstall(source: source, installedID: current?.id ?? previous?.identifier, certificate: certificate)
 	}
 }
 
 struct RepositoryInstallView: View {
+	let batch: RepositoryBatch
+	@State private var index = 0
+
+	var body: some View {
+		let request = batch.requests[index]
+		VStack(spacing: 0) {
+			if batch.requests.count > 1 {
+				Text("\(request.source.sourceAppName ?? request.source.sourceAppIdentifier) · \(index + 1) of \(batch.requests.count)")
+					.font(.subheadline.weight(.medium)).lineLimit(1).padding(.top, 18)
+			}
+			RepositoryInstallStep(request: request) {
+				guard batch.requests[index].id == request.id, index + 1 < batch.requests.count else { return }
+				index += 1
+			}
+			.id(request.id)
+		}
+		.presentationDetents([.height(batch.requests.count > 1 ? 280 : 240)])
+		.presentationDragIndicator(.visible)
+	}
+}
+
+private struct RepositoryInstallStep: View {
 	let request: RepositoryInstall
+	let onSuccess: () -> Void
 	@Environment(\.dismiss) private var dismiss
 	@State private var signed: Signed?
+	@State private var installScheme: String?
 	private enum Stage: String {
 		case downloading = "Downloading…"
 		case unpacking = "Unpacking…"
@@ -133,7 +208,7 @@ struct RepositoryInstallView: View {
 	var body: some View {
 		ZStack {
 			if let signed {
-				InstallPreviewView(app: signed)
+				InstallPreviewView(app: signed, installScheme: installScheme, onSuccess: onSuccess)
 			} else {
 				VStack(spacing: 12) {
 					Text(request.source.sourceAppName ?? request.source.sourceAppIdentifier).font(.headline)
@@ -147,8 +222,6 @@ struct RepositoryInstallView: View {
 				.padding()
 			}
 		}
-		.presentationDetents([.height(240)])
-		.presentationDragIndicator(.visible)
 		.interactiveDismissDisabled(status == .signing && signed == nil && failure == nil)
 		.task {
 			do { try await prepare() }
@@ -163,7 +236,7 @@ struct RepositoryInstallView: View {
 		var options = OptionsManager.shared.options
 		let index = UserDefaults.standard.integer(forKey: "feather.selectedCert")
 		guard options.signingOption == .default,
-			  let certificate = request.previous?.certificate ?? Storage.shared.getCertificate(for: index)
+			  let certificate = request.certificate ?? Storage.shared.getCertificate(for: index)
 		else {
 			failure = "Select a signing certificate and use default signing in Settings, or use Download Only and sign manually in Library → IPA Files."
 			return
@@ -202,11 +275,14 @@ struct RepositoryInstallView: View {
 		try Task.checkCancellation()
 		status = .signing
 		options.applyDefaults(for: imported, certificate: certificate)
-		if let identifier = request.previous?.identifier {
+		if let identifier = request.installedID {
 			options.appIdentifier = identifier
 		}
 		let signer = SigningHandler(app: imported, options: options)
 		signer.appCertificate = certificate
+		if !options.removeURLScheme, (options.appIdentifier ?? imported.identifier) != Bundle.main.bundleIdentifier {
+			signer.installScheme = RepositoryStore.shared.availableScheme()
+		}
 		do {
 			try await signer.copy()
 			try await signer.modify()
@@ -216,6 +292,8 @@ struct RepositoryInstallView: View {
 		}
 		let result: Signed = try lookup(signer.uuid)
 		if options.post_deleteAppAfterSigned { Storage.shared.deleteApp(for: imported) }
+		RepositoryStore.shared.stage(result, scheme: signer.installScheme)
+		installScheme = signer.installScheme
 		signed = result
 	}
 

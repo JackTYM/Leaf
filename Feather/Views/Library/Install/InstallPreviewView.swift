@@ -28,7 +28,13 @@ struct InstallPreviewView: View {
 	
 	@State var isSharing: Bool
 	
-	init(app: AppInfoPresentable, isSharing: Bool = false) {
+	private let installScheme: String?
+	private let onSuccess: (() -> Void)?
+	@State private var unconfirmed = false
+
+	init(app: AppInfoPresentable, isSharing: Bool = false, installScheme: String? = nil, onSuccess: (() -> Void)? = nil) {
+		self.onSuccess = onSuccess
+		self.installScheme = installScheme
 		self.app = app
 		self.isSharing = isSharing
 		let viewModel = InstallerStatusViewModel(isIdevice: UserDefaults.standard.integer(forKey: "Feather.installationMethod") == 1)
@@ -70,7 +76,8 @@ struct InstallPreviewView: View {
 		}
 		.onReceive(viewModel.$status) { newStatus in
 			if case .completed(.success) = newStatus {
-				RepositoryStore.shared.installationFinished(app.identifier, version: app.version)
+				RepositoryStore.shared.installationFinished(app)
+				onSuccess?()
 			}
 			if _installationMethod == 0 {
 				if case .sendingPayload = newStatus, _serverMethod == 1 {
@@ -137,7 +144,7 @@ struct InstallPreviewView: View {
 	
 	@ViewBuilder
 	private func _status() -> some View {
-		Label(viewModel.statusLabel, systemImage: viewModel.statusImage)
+		Label(unconfirmed ? "Couldn’t verify install" : viewModel.statusLabel, systemImage: viewModel.statusImage)
 			.padding()
 			.labelStyle(.titleAndIcon)
 			.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -166,10 +173,7 @@ struct InstallPreviewView: View {
 		let canOpenSprout = selfUpdate && app.identifier == SproutHandoff.leafID &&
 			UIApplication.shared.canOpenURL(InstalledApp.sproutURL)
 		let handoff = selfUpdate && (canOpenSprout || _installationMethod == 0)
-		if !isSharing && !handoff && _installationMethod == 0 && _serverMethod == 0 &&
-			(ServerInstaller.getUrl("server", ext: "crt") == nil ||
-			 ServerInstaller.getUrl("server", ext: "pem") == nil ||
-			 ServerInstaller.getUrl("commonName", ext: "txt") == nil) {
+		if !isSharing && !handoff && _installationMethod == 0 && _serverMethod == 0 && !ServerInstaller.hasTLSFiles {
 			missingTLS = true
 			return
 		}
@@ -253,6 +257,7 @@ struct InstallPreviewView: View {
 
 		Task.detached(priority: .background) {
 			var hasStarted = false
+			var deadline = Date().addingTimeInterval(180)
 
 			while !Task.isCancelled {
 				let rawProgress = await UIApplication.installProgress(for: bundleID) ?? 0.0
@@ -271,7 +276,23 @@ struct InstallPreviewView: View {
 					viewModel.installProgress = progress
 				}
 
-				if hasStarted && rawProgress == 0 {
+				let ended = hasStarted && rawProgress == 0
+				if let installScheme {
+					// Progress returns to zero on failure too. Wait for this build’s marker.
+					if await !RepositoryStore.registered(installScheme) {
+						if ended { deadline = min(deadline, Date().addingTimeInterval(8)) }
+						if Date() >= deadline {
+							await MainActor.run {
+								unconfirmed = true
+								viewModel.status = .broken(URLError(.timedOut))
+							}
+							break
+						}
+						try? await Task.sleep(for: .milliseconds(250))
+						continue
+					}
+				}
+				if ended || installScheme != nil {
 					await MainActor.run {
 						viewModel.installProgress = 1.0
 						viewModel.status = .completed(.success(()))
@@ -279,7 +300,7 @@ struct InstallPreviewView: View {
 					break
 				}
 
-				try? await Task.sleep(nanoseconds: 1_000_000) // 1 ms
+				try? await Task.sleep(for: .milliseconds(50))
 			}
 		}
 	}

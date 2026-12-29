@@ -10,6 +10,8 @@ struct InstalledApp: Identifiable {
 	let file: Signed?
 	let sourceURL: URL?
 	let sourceID: String
+	var sourceVersion: String?
+	var updateVersion: String? { sourceVersion ?? version }
 	var receiptOnly = false
 
 	static let sproutID = "io.github.jacktym.LeafHelper"
@@ -29,7 +31,6 @@ struct InstalledLibraryView: View {
 	@ObservedObject private var store = RepositoryStore.shared
 	@ObservedObject private var repositories = SourcesViewModel.shared
 	@FetchRequest(entity: AltSource.entity(), sortDescriptors: []) private var sources: FetchedResults<AltSource>
-	@State private var updatesOnly = false
 	@State private var search = ""
 	@State private var showFiles = false
 	@State private var checking = false
@@ -43,7 +44,7 @@ struct InstalledLibraryView: View {
 				  let repo = repositories.sources[source],
 				  let app = repo.apps.first(where: { $0.id == installed.sourceID }),
 				  let info = SourceAppProvenance(sourceURL: url, repository: repo, app: app),
-				  info.sourceAppDownloadURL != nil, info.isNewer(than: installed.version) else { continue }
+				  info.sourceAppDownloadURL != nil, info.isNewer(than: installed.updateVersion) else { continue }
 			result[installed.id] = info
 		}
 		return result
@@ -52,56 +53,52 @@ struct InstalledLibraryView: View {
 	var body: some View {
 		let available = updates
 		let visible = store.installed.filter {
-			(!updatesOnly || available[$0.id] != nil) &&
-			(search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) || $0.id.localizedCaseInsensitiveContains(search))
+			search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) || $0.id.localizedCaseInsensitiveContains(search)
 		}
+		let outdated = visible.filter { available[$0.id] != nil }
+		let current = visible.filter { available[$0.id] == nil }
 		NBNavigationView(.localized("Library")) {
-			VStack(spacing: 0) {
-				Picker("Library", selection: $updatesOnly) {
-					Text("Installed").tag(false)
-					Text("Updates (\(available.count))").tag(true)
-				}
-				.pickerStyle(.segmented)
-				.padding(.horizontal)
-				.padding(.vertical, 8)
-
-				List {
-					if updatesOnly && !checking && sources.contains(where: { repositories.sources[$0] == nil }) {
-						Label("Some sources couldn’t be checked. Pull down to retry.", systemImage: "exclamationmark.triangle")
-							.font(.footnote).foregroundStyle(.secondary)
-					}
-					ForEach(visible) { app in
-						row(app, update: updatesOnly ? available[app.id] : nil)
-							.swipeActions {
-								if app.receiptOnly {
-									Button("Remove from Library", role: .destructive) {
-										store.forgetInstallation(app.id)
-									}
-								}
-							}
-					}
-				}
-				.listStyle(.plain)
-				.refreshable { await refresh() }
-				.overlay {
-					if visible.isEmpty {
-						if checking {
-							ProgressView("Checking for updates…")
-						} else if !search.isEmpty {
-							Text("No matching apps").foregroundStyle(.secondary)
-						} else if updatesOnly {
-							if sources.isEmpty {
-								Text("Add a source to check for updates.").foregroundStyle(.secondary)
-							} else if sources.allSatisfy({ repositories.sources[$0] != nil }) {
-								if store.installed.contains(where: { $0.version == nil }) {
-									Text("Some installed versions couldn’t be checked.").foregroundStyle(.secondary)
-								} else {
-									Label("Up to date", systemImage: "checkmark.circle").foregroundStyle(.secondary)
-								}
-							}
-						} else {
-							Text("No installed apps found").foregroundStyle(.secondary)
+			List {
+				if !outdated.isEmpty {
+					Section {
+						ForEach(outdated) { app in
+							row(app, update: available[app.id])
 						}
+					} header: {
+						HStack {
+							Text("Updates (\(outdated.count))").font(.title2.bold()).foregroundStyle(.primary)
+							Spacer()
+							if search.isEmpty && outdated.count > 1 {
+								Button("Update All") { store.updateAll(available) }
+									.font(.headline).buttonStyle(.borderless)
+									.disabled(checking || !repositories.isFinished)
+							}
+						}
+						.textCase(nil)
+					}
+				}
+				if !current.isEmpty {
+					Section {
+						ForEach(current) { app in row(app, update: nil) }
+					} header: {
+						if !outdated.isEmpty {
+							Text("Installed").font(.title2.bold()).foregroundStyle(.primary).textCase(nil)
+						}
+					}
+				}
+				if !checking && repositories.isFinished && search.isEmpty && sources.contains(where: { repositories.sources[$0] == nil }) {
+					Label("Some sources couldn’t be checked. Pull down to retry.", systemImage: "exclamationmark.triangle")
+						.font(.footnote).foregroundStyle(.secondary)
+				}
+			}
+			.listStyle(.plain)
+			.refreshable { await refresh() }
+			.overlay {
+				if visible.isEmpty {
+					if checking {
+						ProgressView("Checking for updates…")
+					} else {
+						Text(search.isEmpty ? "No installed apps found" : "No matching apps").foregroundStyle(.secondary)
 					}
 				}
 			}
@@ -139,7 +136,7 @@ struct InstalledLibraryView: View {
 			}
 			VStack(alignment: .leading, spacing: 4) {
 				Text(app.name).font(.headline).lineLimit(1)
-				if let version = update?.sourceAppVersion, let current = app.version {
+				if let version = update?.sourceAppVersion, let current = app.updateVersion {
 					Text("\(current) → \(version)").font(.subheadline).foregroundStyle(.secondary)
 				} else {
 					Text(app.version ?? "Version unavailable").font(.subheadline).foregroundStyle(.secondary)
@@ -155,5 +152,10 @@ struct InstalledLibraryView: View {
 			}
 		}
 		.padding(.vertical, 5)
+		.swipeActions {
+			if app.receiptOnly {
+				Button("Remove from Library", role: .destructive) { store.forgetInstallation(app.id) }
+			}
+		}
 	}
 }

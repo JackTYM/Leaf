@@ -28,6 +28,7 @@ final class SigningHandler: NSObject {
 	// to adhoc signing (if the option is on, otherwise
 	// throw an error
 	var appIcon: UIImage?
+	var installScheme: String?
 	var appCertificate: CertificatePair?
 	
 	init(app: AppInfoPresentable, options: Options = OptionsManager.shared.options) {
@@ -197,7 +198,13 @@ extension SigningHandler {
 		if options.proMotion { infoDictionary.setObject(true, forKey: "CADisableMinimumFrameDurationOnPhone" as NSCopying) }
 		if options.gameMode { infoDictionary.setObject(true, forKey: "GCSupportsGameMode" as NSCopying)}
 		if options.ipadFullscreen { infoDictionary.setObject(true, forKey: "UIRequiresFullScreen" as NSCopying) }
-		if options.removeURLScheme { infoDictionary.removeObject(forKey: "CFBundleURLTypes") }
+		if options.removeURLScheme {
+			infoDictionary.removeObject(forKey: "CFBundleURLTypes")
+		} else if let installScheme {
+			var types = infoDictionary["CFBundleURLTypes"] as? [[String: Any]] ?? []
+			types.append(["CFBundleURLName": installScheme, "CFBundleURLSchemes": [installScheme]])
+			infoDictionary["CFBundleURLTypes"] = types
+		}
 		
 		if options.appAppearance != .default {
 			infoDictionary.setObject(options.appAppearance.rawValue, forKey: "UIUserInterfaceStyle" as NSCopying)

@@ -26,8 +26,8 @@ struct VariedTabbarView: View {
 		.onAppear { store.refreshInstalled() }
 		.onChange(of: files.map(\.uuid)) { _ in store.refreshInstalled() }
 		.onChange(of: phase) { if $0 == .active { store.refreshInstalled() } }
-		.sheet(item: $store.install) { request in
-			RepositoryInstallView(request: request)
+		.sheet(item: $store.install) { batch in
+			RepositoryInstallView(batch: batch)
 		}
 	}
 }

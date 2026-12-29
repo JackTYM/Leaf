@@ -135,9 +135,9 @@ extension LibraryCellView {
 	private func _contextActionsExtra(for app: AppInfoPresentable) -> some View {
 		if app.isSigned {
 			if let id = app.identifier {
-				if let version = app.version, id != Bundle.main.bundleIdentifier {
+				if app.version != nil, id != Bundle.main.bundleIdentifier {
 					Button("Mark as Installed", systemImage: "checkmark.circle") {
-						RepositoryStore.shared.installationFinished(id, version: version)
+						RepositoryStore.shared.installationFinished(app)
 					}
 				}
 				Button(.localized("Open"), systemImage: "app.badge.checkmark") {

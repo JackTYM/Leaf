@@ -84,6 +84,11 @@ extension ServerInstaller {
 }
 
 extension ServerInstaller {
+	static var hasTLSFiles: Bool {
+		getUrl("server", ext: "crt") != nil && getUrl("server", ext: "pem") != nil &&
+			getUrl("commonName", ext: "txt") != nil
+	}
+
 	static func getUrl(_ name: String, ext: String) -> URL? {
 		let fileManager = FileManager.default
 		
