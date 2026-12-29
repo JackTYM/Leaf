@@ -9,7 +9,7 @@
       "bundleIdentifier": "io.github.jacktym.Leaf",
       "developerName": "JackTYM",
       "iconURL": "https://raw.githubusercontent.com/JackTYM/Leaf/main/Feather/Resources/Assets.xcassets/AppIcon.appiconset/Leaf.png",
-      "localizedDescription": "Install and update apps from your repositories with automatic signing. Leaf is an independent fork of Feather.",
+      "localizedDescription": "Install and update apps from your repositories with automatic signing. JackTYM maintains Leaf as an independent fork of Feather, originally created by @claration.",
       "subtitle": "Your personal iOS app store",
       "tintColor": "099B77",
       "versions": [

@@ -7,7 +7,6 @@
 
 import SwiftUI
 import NimbleViews
-import NimbleJSON
 
 // MARK: - Extension: Model
 extension AboutView {
@@ -20,13 +19,15 @@ extension AboutView {
 
 // MARK: - View
 struct AboutView: View {
-	@State private var _credits: [CreditsModel] = [
-		.init(name: "C", desc: "Developer", github: "claration"),
-		.init(name: "Asami", desc: "Developer", github: "Nyasami"),
-		.init(name: "Lakhan Lothiyi", desc: "AltStore Repositories", github: "llsc12"),
+	private let _credits: [CreditsModel] = [
+		.init(name: "C (@claration)", desc: "Creator of Feather", github: "claration"),
+		.init(name: "Asami", desc: "Feather developer", github: "Nyasami"),
+		.init(name: "Lakhan Lothiyi", desc: "AltStore sources in Feather", github: "llsc12"),
+		.init(name: "JackTYM", desc: "Leaf fork maintainer", github: "JackTYM"),
 	]
 	
-	let pngURL = URL(string: "https://sponsors.claration.dev/sponsors.png")!
+	static let sponsorURL = URL(string: "https://github.com/sponsors/claration")!
+	private let pngURL = URL(string: "https://sponsors.claration.dev/sponsors.png")!
 	
 	// MARK: Body
 	var body: some View {
@@ -35,7 +36,7 @@ struct AboutView: View {
 				VStack {
 					FRAppIconView(size: 72)
 					
-					Text(Bundle.main.exec)
+					Text(Bundle.main.name)
 						.font(.largeTitle)
 						.bold()
 						.foregroundStyle(Color.accentColor)
@@ -51,6 +52,13 @@ struct AboutView: View {
 			.frame(maxWidth: .infinity)
 			.listRowBackground(EmptyView())
 			
+			Section {
+				Text("Leaf is JackTYM’s independent fork of Feather, the iOS app manager created by @claration. Leaf builds on Feather’s signing and installation tools so you can find updates in Sources and tap Update to start the whole process.")
+				Link("Leaf on GitHub", destination: URL(string: "https://github.com/JackTYM/Leaf")!)
+				Link("Original Feather project", destination: URL(string: "https://github.com/claration/feather")!)
+				Link("GPL-3.0 license", destination: URL(string: "https://github.com/JackTYM/Leaf/blob/main/LICENSE")!)
+			}
+
 			NBSection(.localized("Credits")) {
 				ForEach(_credits, id: \.github) { credit in
 					_credit(name: credit.name, desc: credit.desc, github: credit.github)
@@ -59,7 +67,8 @@ struct AboutView: View {
 			}
 			
 			NBSection(.localized("Sponsors")) {
-				Text(.localized("💜 This couldn't of been done without my sponsors!"))
+				Link("Sponsor Feather’s creator", destination: Self.sponsorURL)
+				Text("Donations go directly to @claration. Thank you to everyone who supports Feather and makes projects like Leaf possible.")
 					.foregroundStyle(.secondary)
 					.padding(.vertical, 2)
 				AsyncImage(url: pngURL) { phase in
@@ -75,13 +84,7 @@ struct AboutView: View {
 							.frame(maxWidth: .infinity)
 							.listRowInsets(EdgeInsets())
 					case .failure:
-						Image(systemName: "photo")
-							.resizable()
-							.scaledToFit()
-							.frame(maxWidth: .infinity)
-							.foregroundColor(.gray)
-							.frame(height: 120)
-						
+						EmptyView()
 					@unknown default:
 						EmptyView()
 					}

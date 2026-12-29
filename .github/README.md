@@ -2,7 +2,9 @@
 
 # Leaf
 
-Leaf is an independent fork of [Feather](https://github.com/claration/feather) for installing and updating iOS apps from AltStore-compatible sources.
+[JackTYM](https://github.com/JackTYM) maintains Leaf as an independent fork of [Feather](https://github.com/claration/feather), created by [@claration](https://github.com/claration). Feather provides the on-device signing and installation tools. Leaf adds an Updates section to Sources and combines downloading, signing, and installation in one tap.
+
+[Support Feather’s creator on GitHub Sponsors](https://github.com/sponsors/claration). Donations go directly to @claration.
 
 ## Install Leaf
 
@@ -34,15 +36,14 @@ Clone with submodules, open `Feather.xcodeproj` in Xcode, and select the Feather
 
 ## Acknowledgements
 
-- [Samara](https://github.com/claration) - The maker
-- [idevice](https://github.com/jkcoxson/idevice) - Backend for builds with this included, used for communication with `installd`.
-- [*.backloop.dev](https://backloop.dev/) - localhost with public CA signed SSL certificate
-- [Vapor](https://github.com/vapor/vapor) - A server-side Swift HTTP web framework.
-- [Zsign](https://github.com/zhlynn/zsign) - Allowing to sign on-device, reimplimented to work on other platforms such as iOS.
-- [LiveContainer](https://github.com/LiveContainer/LiveContainer) - Fixes/some help
-- [Nuke](https://github.com/kean/Nuke) - Image caching.
-- [Asspp](https://github.com/Lakr233/Asspp) - Some code for setting up the http server.
-- [plistworker](https://github.com/palera1n/plistworker) - Hosted on https://api.palera.in, This repository is the new repository for plistserver (now plistworker), the original repository is going to be abandoned due to the current owner not wanting to transfer because of the stars, even though I asked them to fork it in the first place, and it being primarily used for [Feather](https://github.com/claration/feather)'s userbase.
+- [C (@claration)](https://github.com/claration) created Feather. [Asami](https://github.com/Nyasami) contributed to Feather’s development, and [Lakhan Lothiyi](https://github.com/llsc12) worked on AltStore repository support.
+- [idevice](https://github.com/jkcoxson/idevice) provides device communication for installation.
+- [backloop.dev](https://backloop.dev/) provides local HTTPS certificates.
+- [Vapor](https://github.com/vapor/vapor) powers the local web server, with setup code from [Asspp](https://github.com/Lakr233/Asspp).
+- [Zsign](https://github.com/zhlynn/zsign) powers on-device signing.
+- [LiveContainer](https://github.com/LiveContainer/LiveContainer) contributed fixes and guidance.
+- [Nuke](https://github.com/kean/Nuke) handles image caching.
+- [plistworker](https://github.com/palera1n/plistworker) generates installation manifests for Semi Local installation.
 
 ## License
 
