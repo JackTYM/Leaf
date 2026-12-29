@@ -10,6 +10,7 @@ struct InstalledApp: Identifiable {
 	let file: Signed?
 	let sourceURL: URL?
 	let sourceID: String
+	var receiptOnly = false
 
 	static let sproutID = "io.github.jacktym.LeafHelper"
 	static let sproutURL = URL(string: "\(SproutHandoff.scheme)://open")!
@@ -71,6 +72,13 @@ struct InstalledLibraryView: View {
 					}
 					ForEach(visible) { app in
 						row(app, update: updatesOnly ? available[app.id] : nil)
+							.swipeActions {
+								if app.receiptOnly {
+									Button("Remove from Library", role: .destructive) {
+										store.forgetInstallation(app.id)
+									}
+								}
+							}
 					}
 				}
 				.listStyle(.plain)

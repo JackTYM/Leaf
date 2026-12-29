@@ -16,21 +16,29 @@ final class RepositoryStore: ObservableObject {
 	@Published private(set) var installed: [InstalledApp] = []
 	private var latest: [URL: [String: AppSourceMetadata]] = [:]
 
+	// Keep a receipt only while iOS hides the installation or its version.
+	private var receipts: [String: String] {
+		get { UserDefaults.standard.dictionary(forKey: "Leaf.completedInstalls") as? [String: String] ?? [:] }
+		set { UserDefaults.standard.set(newValue, forKey: "Leaf.completedInstalls") }
+	}
+
 	func installationFinished(_ identifier: String?, version: String?) {
+		guard let identifier, let version, !version.isEmpty else { return }
+		receipts[identifier] = version
 		refreshInstalled()
-		guard let identifier else { return }
-		func isCurrent() -> Bool {
-			installed.contains { $0.id == identifier && $0.version == version }
-		}
-		guard !isCurrent() else { return }
+		// Registration may lag the installer, especially when replacing an older build.
 		Task {
-			// The installer can finish before iOS registers the app and its URL scheme.
 			for delay in [300, 800, 1800] {
 				try? await Task.sleep(for: .milliseconds(delay))
 				refreshInstalled()
-				if isCurrent() { return }
+				if receipts[identifier] == nil { return }
 			}
 		}
+	}
+
+	func forgetInstallation(_ id: String) {
+		receipts[id] = nil
+		refreshInstalled()
 	}
 
 	func refreshInstalled() {
@@ -46,6 +54,7 @@ final class RepositoryStore: ObservableObject {
 			latest[url, default: [:]][id] = record
 		}
 
+		var saved = receipts
 		let grouped = Dictionary(grouping: files, by: { $0.identifier ?? "" })
 		let sproutID = InstalledApp.sproutID
 		var ids = Set(grouped.keys)
@@ -55,9 +64,26 @@ final class RepositoryStore: ObservableObject {
 			let isLeaf = id == Bundle.main.bundleIdentifier
 			guard !id.isEmpty else { return nil }
 			var reportedVersion: NSString?
-			guard isLeaf || LeafIsInstalled(id, &reportedVersion) ||
-				(id == sproutID && UIApplication.shared.canOpenURL(InstalledApp.sproutURL)) else { return nil }
-			let version = isLeaf ? Bundle.main.version : reportedVersion as String?
+			let visible = isLeaf || LeafIsInstalled(id, &reportedVersion) ||
+				(id == sproutID && UIApplication.shared.canOpenURL(InstalledApp.sproutURL))
+			let fallback = saved[id]
+			guard visible || (id != sproutID && fallback != nil) else {
+				saved[id] = nil
+				return nil
+			}
+			var version = isLeaf ? Bundle.main.version : reportedVersion as String?
+			if id == sproutID, version == nil {
+				// Each Sprout release registers a scheme for its own marketing version.
+				let prefix = SproutHandoff.scheme + ".v"
+				let schemes = Bundle.main.object(forInfoDictionaryKey: "LSApplicationQueriesSchemes") as? [String]
+				if let scheme = schemes?.first(where: {
+					$0.hasPrefix(prefix) && UIApplication.shared.canOpenURL(URL(string: "\($0)://open")!)
+				}) {
+					version = String(scheme.dropFirst(prefix.count))
+				}
+			}
+			if version == fallback { saved[id] = nil }
+			version = version ?? fallback
 			let copies = grouped[id] ?? []
 			let file = copies.first { $0.version == version } ?? copies.first
 			let record = file?.uuid.flatMap { metadata[$0] }
@@ -66,8 +92,9 @@ final class RepositoryStore: ObservableObject {
 				(official ? URL(string: "https://raw.githubusercontent.com/JackTYM/Leaf/main/app-repo.json") : nil)
 			return InstalledApp(id: id, name: isLeaf ? Bundle.main.name : file?.name ?? (id == sproutID ? "Sprout" : id),
 								version: version, file: file, sourceURL: url,
-								sourceID: record?.sourceAppIdentifier ?? id)
+								sourceID: record?.sourceAppIdentifier ?? id, receiptOnly: !visible)
 		}.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+		if saved != receipts { receipts = saved }
 	}
 
 	func installedApp(for source: SourceAppProvenance) -> InstalledApp? {

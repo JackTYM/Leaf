@@ -13,13 +13,17 @@ targets:
     deploymentTarget: "16.0"
     sources:
       - Sprout
+      - path: Feather/Resources/Assets.xcassets/AppIcon.appiconset/Leaf.png
+        buildPhase: resources
+      - path: Sprout/Assets.xcassets/AppIcon.appiconset/Sprout.png
+        buildPhase: resources
       - Feather/Backend/Server
       - IDeviceKitten/Sources/IDeviceSwift/InstallationProxy/InstallerStatusViewModel.swift
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: io.github.jacktym.LeafHelper
       SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) SPROUT"
-      MARKETING_VERSION: 1.0.1
-      CURRENT_PROJECT_VERSION: 2
+      MARKETING_VERSION: 1.0.2
+      CURRENT_PROJECT_VERSION: 3
       SWIFT_VERSION: 5.0
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
@@ -30,7 +34,7 @@ targets:
         UILaunchScreen: {}
         CFBundleURLTypes:
           - CFBundleURLName: io.github.jacktym.LeafHelper
-            CFBundleURLSchemes: [io.github.jacktym.leafhelper]
+            CFBundleURLSchemes: [io.github.jacktym.leafhelper, "io.github.jacktym.leafhelper.v$(MARKETING_VERSION)"]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         CFBundleDocumentTypes:

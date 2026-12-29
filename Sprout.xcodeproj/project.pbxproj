@@ -14,17 +14,21 @@
 		30DABAA1FE132597DB7CC731 /* InstallerStatusViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2788B8C476B38C7506FEA24E /* InstallerStatusViewModel.swift */; };
 		3EE95B8FC2D5AFD7ED1E2DC5 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = F8A1AD7FC24B78103AC4BC3F /* ZIPFoundation */; };
 		61A78B1904ED7CF834E41A67 /* ServerInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = E91F198F3E1360F2B9CA57C3 /* ServerInstaller.swift */; };
+		66203FAE7EA4074BB20458D2 /* Leaf.png in Resources */ = {isa = PBXBuildFile; fileRef = 95FBC8FD7610E8AAC8E24210 /* Leaf.png */; };
 		74989865C4D185690D2D6466 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E3E108E82BCFB3F5AB1F97C5 /* Assets.xcassets */; };
+		7C93842C8FE3745C5F63641D /* Sprout.png in Resources */ = {isa = PBXBuildFile; fileRef = 0DBEE6E1C2A31868AAF39616 /* Sprout.png */; };
 		81AF251363BEFC7FC330307F /* ServerInstaller+TLS.swift in Sources */ = {isa = PBXBuildFile; fileRef = A46808205E05612860512147 /* ServerInstaller+TLS.swift */; };
 		9AC29874B91C4985F39D72FB /* AppDataModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB826443345D5293671DDD30 /* AppDataModel.swift */; };
 		FC7C776A8211F1D31C0EC718 /* ServerInstaller+Compute.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9C1F9C2B5ED99275DD376FA /* ServerInstaller+Compute.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		0DBEE6E1C2A31868AAF39616 /* Sprout.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Sprout.png; sourceTree = "<group>"; };
 		24B0FD72D2B478A2651BA031 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		2788B8C476B38C7506FEA24E /* InstallerStatusViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstallerStatusViewModel.swift; sourceTree = "<group>"; };
 		6AF70749878E2D254C2EFBE0 /* SproutHandoff.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SproutHandoff.swift; sourceTree = "<group>"; };
 		787829C481891D969012B892 /* Sprout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sprout.swift; sourceTree = "<group>"; };
+		95FBC8FD7610E8AAC8E24210 /* Leaf.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Leaf.png; sourceTree = "<group>"; };
 		A1FE3642753661630AB2BB3C /* Sprout.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Sprout.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A46808205E05612860512147 /* ServerInstaller+TLS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ServerInstaller+TLS.swift"; sourceTree = "<group>"; };
 		B9C1F9C2B5ED99275DD376FA /* ServerInstaller+Compute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ServerInstaller+Compute.swift"; sourceTree = "<group>"; };
@@ -50,11 +54,22 @@
 		6629E5CDD2AF72FA59CCAA13 = {
 			isa = PBXGroup;
 			children = (
+				926931BC7F6F30795CBD06E8 /* AppIcon.appiconset */,
+				69CBB308DE9AD13E8CEAA7A0 /* AppIcon.appiconset */,
 				B564592ABE44E012E860E253 /* InstallationProxy */,
 				F4D52AA9831FE4E6F8B87A1B /* Server */,
 				7C7841C8CBE3F35C43ADC516 /* Sprout */,
 				A3C8C0699A644DD9E48CC7CE /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		69CBB308DE9AD13E8CEAA7A0 /* AppIcon.appiconset */ = {
+			isa = PBXGroup;
+			children = (
+				0DBEE6E1C2A31868AAF39616 /* Sprout.png */,
+			);
+			name = AppIcon.appiconset;
+			path = Sprout/Assets.xcassets/AppIcon.appiconset;
 			sourceTree = "<group>";
 		};
 		7C7841C8CBE3F35C43ADC516 /* Sprout */ = {
@@ -66,6 +81,15 @@
 				787829C481891D969012B892 /* Sprout.swift */,
 			);
 			path = Sprout;
+			sourceTree = "<group>";
+		};
+		926931BC7F6F30795CBD06E8 /* AppIcon.appiconset */ = {
+			isa = PBXGroup;
+			children = (
+				95FBC8FD7610E8AAC8E24210 /* Leaf.png */,
+			);
+			name = AppIcon.appiconset;
+			path = Feather/Resources/Assets.xcassets/AppIcon.appiconset;
 			sourceTree = "<group>";
 		};
 		A3C8C0699A644DD9E48CC7CE /* Products */ = {
@@ -170,6 +194,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				74989865C4D185690D2D6466 /* Assets.xcassets in Resources */,
+				66203FAE7EA4074BB20458D2 /* Leaf.png in Resources */,
+				7C93842C8FE3745C5F63641D /* Sprout.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -199,14 +225,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				INFOPLIST_FILE = Sprout/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.jacktym.LeafHelper;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SPROUT";
@@ -282,14 +308,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				INFOPLIST_FILE = Sprout/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.jacktym.LeafHelper;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SPROUT";

@@ -110,13 +110,17 @@ struct InstallPreviewView: View {
 		.task(id: updateFile) {
 			if let updateFile, app.identifier == SproutHandoff.leafID {
 				await SproutTransfer.send(updateFile)
+				#if !targetEnvironment(macCatalyst)
+				// Sprout now serves the IPA. Let iOS suspend Leaf for replacement.
+				BackgroundAudioManager.shared.stop()
+				#endif
 			}
 		}
 		.onAppear { if updateFile == nil { _install() } }
 		
 		#if !targetEnvironment(macCatalyst)
 		.onAppear {
-			BackgroundAudioManager.shared.start()
+			if updateFile == nil { BackgroundAudioManager.shared.start() }
 		}
 		#endif
 		

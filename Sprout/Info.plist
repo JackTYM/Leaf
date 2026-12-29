@@ -39,6 +39,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>io.github.jacktym.leafhelper</string>
+				<string>io.github.jacktym.leafhelper.v$(MARKETING_VERSION)</string>
 			</array>
 		</dict>
 	</array>
