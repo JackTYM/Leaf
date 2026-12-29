@@ -4,4 +4,4 @@
 
 #include "MachOUtils.h"
 #include "iconPoc.h"
-NSString * _Nullable LeafInstalledVersion(NSString * _Nonnull identifier);
+BOOL LeafIsInstalled(NSString * _Nonnull identifier, NSString * _Nullable * _Nonnull version);

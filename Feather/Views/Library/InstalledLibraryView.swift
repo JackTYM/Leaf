@@ -6,10 +6,22 @@ import NimbleViews
 struct InstalledApp: Identifiable {
 	let id: String
 	let name: String
-	let version: String
+	let version: String?
 	let file: Signed?
 	let sourceURL: URL?
 	let sourceID: String
+
+	static let sproutID = "io.github.jacktym.LeafHelper"
+	static let sproutURL = URL(string: "\(SproutHandoff.scheme)://open")!
+
+	@MainActor
+	static func open(_ id: String) {
+		if id == sproutID && UIApplication.shared.canOpenURL(sproutURL) {
+			UIApplication.shared.open(sproutURL)
+		} else {
+			UIApplication.openApp(with: id)
+		}
+	}
 }
 
 struct InstalledLibraryView: View {
@@ -73,7 +85,11 @@ struct InstalledLibraryView: View {
 							if sources.isEmpty {
 								Text("Add a source to check for updates.").foregroundStyle(.secondary)
 							} else if sources.allSatisfy({ repositories.sources[$0] != nil }) {
-								Label("Up to date", systemImage: "checkmark.circle").foregroundStyle(.secondary)
+								if store.installed.contains(where: { $0.version == nil }) {
+									Text("Some installed versions couldn’t be checked.").foregroundStyle(.secondary)
+								} else {
+									Label("Up to date", systemImage: "checkmark.circle").foregroundStyle(.secondary)
+								}
 							}
 						} else {
 							Text("No installed apps found").foregroundStyle(.secondary)
@@ -115,10 +131,10 @@ struct InstalledLibraryView: View {
 			}
 			VStack(alignment: .leading, spacing: 4) {
 				Text(app.name).font(.headline).lineLimit(1)
-				if let version = update?.sourceAppVersion {
-					Text("\(app.version) → \(version)").font(.subheadline).foregroundStyle(.secondary)
+				if let version = update?.sourceAppVersion, let current = app.version {
+					Text("\(current) → \(version)").font(.subheadline).foregroundStyle(.secondary)
 				} else {
-					Text(app.version).font(.subheadline).foregroundStyle(.secondary)
+					Text(app.version ?? "Version unavailable").font(.subheadline).foregroundStyle(.secondary)
 				}
 			}
 			Spacer()
@@ -126,7 +142,7 @@ struct InstalledLibraryView: View {
 				Button("Update") { store.start(update, previous: app.file) }
 					.buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
 			} else if app.id != Bundle.main.bundleIdentifier {
-				Button("Open") { UIApplication.openApp(with: app.id) }
+				Button("Open") { InstalledApp.open(app.id) }
 					.buttonStyle(.bordered).buttonBorderShape(.capsule)
 			}
 		}

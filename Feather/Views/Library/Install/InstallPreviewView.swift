@@ -70,7 +70,7 @@ struct InstallPreviewView: View {
 		}
 		.onReceive(viewModel.$status) { newStatus in
 			if case .completed(.success) = newStatus {
-				RepositoryStore.shared.refreshInstalled()
+				RepositoryStore.shared.installationFinished(app.identifier, version: app.version)
 			}
 			if _installationMethod == 0 {
 				if case .sendingPayload = newStatus, _serverMethod == 1 {
@@ -145,7 +145,7 @@ struct InstallPreviewView: View {
 		ZStack {
 			if viewModel.isCompleted {
 				Button {
-					UIApplication.openApp(with: app.identifier ?? "")
+					InstalledApp.open(app.identifier ?? "")
 				} label: {
 					NBButton("Open", systemImage: "", style: .text)
 				}
@@ -160,7 +160,7 @@ struct InstallPreviewView: View {
 	private func _install() {
 		let selfUpdate = !isSharing && app.identifier == Bundle.main.bundleIdentifier
 		let canOpenSprout = selfUpdate && app.identifier == SproutHandoff.leafID &&
-			UIApplication.shared.canOpenURL(URL(string: "\(SproutHandoff.scheme)://update")!)
+			UIApplication.shared.canOpenURL(InstalledApp.sproutURL)
 		let handoff = selfUpdate && (canOpenSprout || _installationMethod == 0)
 		if !isSharing && !handoff && _installationMethod == 0 && _serverMethod == 0 &&
 			(ServerInstaller.getUrl("server", ext: "crt") == nil ||

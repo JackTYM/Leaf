@@ -47,7 +47,7 @@ struct DownloadButtonView: View {
 				let needsUpdate = sourceInfo.map { store.hasUpdate($0) } ?? false
 				Button {
 					if let installed, !needsUpdate {
-						UIApplication.openApp(with: installed.id)
+						InstalledApp.open(installed.id)
 					} else if let sourceInfo {
 						store.start(sourceInfo)
 					} else {

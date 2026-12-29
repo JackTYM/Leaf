@@ -3,25 +3,36 @@
 // Query only identifiers already managed by Leaf. A saved IPA isn't proof of installation.
 @interface NSObject (LeafApplicationProxy)
 + (id)applicationProxyForIdentifier:(NSString *)identifier;
++ (id)defaultWorkspace;
+- (BOOL)applicationIsInstalled:(NSString *)identifier;
 - (id)appState;
 - (BOOL)isInstalled;
 - (BOOL)isPlaceholder;
 - (NSString *)shortVersionString;
 @end
 
-NSString *LeafInstalledVersion(NSString *identifier) {
-    Class proxyClass = NSClassFromString(@"LSApplicationProxy");
-    if (![proxyClass respondsToSelector:@selector(applicationProxyForIdentifier:)]) return nil;
+BOOL LeafIsInstalled(NSString *identifier, NSString **version) {
     @try {
-        id proxy = [proxyClass applicationProxyForIdentifier:identifier];
+        Class proxyClass = NSClassFromString(@"LSApplicationProxy");
+        id proxy = [proxyClass respondsToSelector:@selector(applicationProxyForIdentifier:)]
+            ? [proxyClass applicationProxyForIdentifier:identifier] : nil;
+        if ([proxy respondsToSelector:@selector(isPlaceholder)] && [proxy isPlaceholder]) return NO;
         id state = [proxy respondsToSelector:@selector(appState)] ? [proxy appState] : nil;
-        if (![state respondsToSelector:@selector(isInstalled)]) state = proxy;
-        if (![state respondsToSelector:@selector(isInstalled)] || ![state isInstalled]) return nil;
-        if ([proxy respondsToSelector:@selector(isPlaceholder)] && [proxy isPlaceholder]) return nil;
-        if (![proxy respondsToSelector:@selector(shortVersionString)]) return nil;
-        NSString *version = [proxy shortVersionString];
-        return version.length ? version : nil;
+        BOOL installed = ([state respondsToSelector:@selector(isInstalled)] && [state isInstalled]) ||
+                         ([proxy respondsToSelector:@selector(isInstalled)] && [proxy isInstalled]);
+        if (!installed) {
+            Class workspaceClass = NSClassFromString(@"LSApplicationWorkspace");
+            id workspace = [workspaceClass respondsToSelector:@selector(defaultWorkspace)]
+                ? [workspaceClass defaultWorkspace] : nil;
+            installed = [workspace respondsToSelector:@selector(applicationIsInstalled:)] &&
+                        [workspace applicationIsInstalled:identifier];
+        }
+        if (installed && version && [proxy respondsToSelector:@selector(shortVersionString)]) {
+            NSString *value = [proxy shortVersionString];
+            if (value.length) *version = value;
+        }
+        return installed;
     } @catch (NSException *exception) {
-        return nil;
+        return NO;
     }
 }

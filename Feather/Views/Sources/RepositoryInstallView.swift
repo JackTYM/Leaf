@@ -16,6 +16,23 @@ final class RepositoryStore: ObservableObject {
 	@Published private(set) var installed: [InstalledApp] = []
 	private var latest: [URL: [String: AppSourceMetadata]] = [:]
 
+	func installationFinished(_ identifier: String?, version: String?) {
+		refreshInstalled()
+		guard let identifier else { return }
+		func isCurrent() -> Bool {
+			installed.contains { $0.id == identifier && $0.version == version }
+		}
+		guard !isCurrent() else { return }
+		Task {
+			// The installer can finish before iOS registers the app and its URL scheme.
+			for delay in [300, 800, 1800] {
+				try? await Task.sleep(for: .milliseconds(delay))
+				refreshInstalled()
+				if isCurrent() { return }
+			}
+		}
+	}
+
 	func refreshInstalled() {
 		let fetch: NSFetchRequest<Signed> = Signed.fetchRequest()
 		fetch.sortDescriptors = [NSSortDescriptor(key: "date", ascending: false)]
@@ -30,13 +47,17 @@ final class RepositoryStore: ObservableObject {
 		}
 
 		let grouped = Dictionary(grouping: files, by: { $0.identifier ?? "" })
-		let sproutID = "io.github.jacktym.LeafHelper"
+		let sproutID = InstalledApp.sproutID
 		var ids = Set(grouped.keys)
 		ids.insert(sproutID)
 		if let ownID = Bundle.main.bundleIdentifier { ids.insert(ownID) }
 		installed = ids.compactMap { id -> InstalledApp? in
 			let isLeaf = id == Bundle.main.bundleIdentifier
-			guard !id.isEmpty, let version = isLeaf ? Bundle.main.version : LeafInstalledVersion(id) else { return nil }
+			guard !id.isEmpty else { return nil }
+			var reportedVersion: NSString?
+			guard isLeaf || LeafIsInstalled(id, &reportedVersion) ||
+				(id == sproutID && UIApplication.shared.canOpenURL(InstalledApp.sproutURL)) else { return nil }
+			let version = isLeaf ? Bundle.main.version : reportedVersion as String?
 			let copies = grouped[id] ?? []
 			let file = copies.first { $0.version == version } ?? copies.first
 			let record = file?.uuid.flatMap { metadata[$0] }
