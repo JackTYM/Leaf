@@ -10,6 +10,7 @@
 		099D9A7DA7681C42A6E6E79E /* Vapor in Frameworks */ = {isa = PBXBuildFile; productRef = F22A414FA722455D9C48E6FF /* Vapor */; };
 		17B76D16629F1DC5ADAE3A6B /* LeafPackage.swift in Sources */ = {isa = PBXBuildFile; fileRef = D08642A8678A9E4432BC4224 /* LeafPackage.swift */; };
 		2C6BEB0320AE46CB17FEFC8D /* Sprout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 787829C481891D969012B892 /* Sprout.swift */; };
+		30CDC0747F55C51E64CA4D39 /* SproutHandoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AF70749878E2D254C2EFBE0 /* SproutHandoff.swift */; };
 		30DABAA1FE132597DB7CC731 /* InstallerStatusViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2788B8C476B38C7506FEA24E /* InstallerStatusViewModel.swift */; };
 		3EE95B8FC2D5AFD7ED1E2DC5 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = F8A1AD7FC24B78103AC4BC3F /* ZIPFoundation */; };
 		61A78B1904ED7CF834E41A67 /* ServerInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = E91F198F3E1360F2B9CA57C3 /* ServerInstaller.swift */; };
@@ -22,6 +23,7 @@
 /* Begin PBXFileReference section */
 		24B0FD72D2B478A2651BA031 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		2788B8C476B38C7506FEA24E /* InstallerStatusViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstallerStatusViewModel.swift; sourceTree = "<group>"; };
+		6AF70749878E2D254C2EFBE0 /* SproutHandoff.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SproutHandoff.swift; sourceTree = "<group>"; };
 		787829C481891D969012B892 /* Sprout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sprout.swift; sourceTree = "<group>"; };
 		A1FE3642753661630AB2BB3C /* Sprout.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Sprout.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A46808205E05612860512147 /* ServerInstaller+TLS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ServerInstaller+TLS.swift"; sourceTree = "<group>"; };
@@ -89,6 +91,7 @@
 				E91F198F3E1360F2B9CA57C3 /* ServerInstaller.swift */,
 				B9C1F9C2B5ED99275DD376FA /* ServerInstaller+Compute.swift */,
 				A46808205E05612860512147 /* ServerInstaller+TLS.swift */,
+				6AF70749878E2D254C2EFBE0 /* SproutHandoff.swift */,
 				F63B936D8D8881C0B8A96DAC /* Models */,
 			);
 			name = Server;
@@ -184,6 +187,7 @@
 				81AF251363BEFC7FC330307F /* ServerInstaller+TLS.swift in Sources */,
 				61A78B1904ED7CF834E41A67 /* ServerInstaller.swift in Sources */,
 				2C6BEB0320AE46CB17FEFC8D /* Sprout.swift in Sources */,
+				30CDC0747F55C51E64CA4D39 /* SproutHandoff.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -195,14 +199,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				INFOPLIST_FILE = Sprout/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.jacktym.LeafHelper;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SPROUT";
@@ -278,14 +282,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				INFOPLIST_FILE = Sprout/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.jacktym.LeafHelper;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SPROUT";

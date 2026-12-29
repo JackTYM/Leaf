@@ -29,7 +29,8 @@ Long-press **Install** for **Download Only**. Manual signing remains available i
 Install Sprout from the same source first. Keep Leaf’s original bundle ID and sign its update with the same team as your installed copy.
 
 - **From Leaf 1.0.0** download and sign the new Leaf IPA. In Library, long-press the signed copy, select **Export**, then choose the exported IPA in Sprout.
-- **From Leaf 1.0.1 onward** start the update and use **Share with Sprout**. Select Sprout from the share sheet or save the file and open it in Sprout.
+- **From Leaf 1.0.1** start the update and use **Share with Sprout**. Select Sprout from the share sheet or save the file and open it in Sprout.
+- **From Leaf 1.0.2 onward** install Sprout 1.0.1 or newer first. Leaf opens Sprout automatically for its own updates, including when you usually install with iDevice. If the handoff fails, return to Leaf and tap **Share with Sprout**.
 
 Confirm **Install Leaf** in Sprout and keep it open during the transfer. Sprout checks the bundle ID and version format. Only open packages from sources you trust. iOS verifies the signature. Sprout does not need access to your signing keys.
 

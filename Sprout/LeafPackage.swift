@@ -2,7 +2,7 @@ import Foundation
 import ZIPFoundation
 
 struct LeafPackage {
-	let identifier: String? = "io.github.jacktym.Leaf"
+	let identifier: String? = SproutHandoff.leafID
 	let name: String? = "Leaf"
 	let version: String?
 	let url: URL

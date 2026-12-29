@@ -17,7 +17,7 @@ struct UpdateView: View {
 	@State private var installer: ServerInstaller?
 	@State private var package: LeafPackage?
 	@State private var picking = false
-	@State private var message = "In Leaf, share a signed update with Sprout, or choose a signed Leaf IPA from Files."
+	@State private var message = "Start a Leaf update in Leaf, or choose a signed Leaf IPA from Files."
 	@State private var busy = false
 	@State private var transfer = UIBackgroundTaskIdentifier.invalid
 
@@ -54,7 +54,8 @@ struct UpdateView: View {
 	}
 
 	private func receive(_ url: URL) {
-		guard !busy, url.isFileURL else { return }
+		let handoff = SproutHandoff(link: url)
+		guard !busy, url.isFileURL || handoff != nil else { return }
 		busy = true
 		endTransfer()
 		installer = nil
@@ -64,18 +65,34 @@ struct UpdateView: View {
 			defer { busy = false }
 			do {
 				package = try await Task.detached {
+					if let handoff {
+						let session = URLSession(configuration: .ephemeral, delegate: LocalTransfer(), delegateQueue: nil)
+						defer { session.invalidateAndCancel() }
+						let (file, response) = try await session.download(from: handoff.fileURL)
+						defer { try? FileManager.default.removeItem(at: file) }
+						guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+							throw URLError(.badServerResponse)
+						}
+						return try Self.stage(file)
+					}
 					let access = url.startAccessingSecurityScopedResource()
 					defer { if access { url.stopAccessingSecurityScopedResource() } }
-					let copy = URL.temporaryDirectory.appendingPathComponent("Sprout.ipa")
-					try? FileManager.default.removeItem(at: copy)
-					try FileManager.default.copyItem(at: url, to: copy)
-					return try LeafPackage(url: copy)
+					return try Self.stage(url)
 				}.value
 				message = "Ready to install. iOS will verify the signature."
 			} catch {
-				message = "Choose a signed Leaf update with the original bundle ID (io.github.jacktym.Leaf)."
+				message = handoff == nil
+					? "Choose a signed Leaf update with the original bundle ID (io.github.jacktym.Leaf)."
+					: "Couldn’t receive the update. Return to Leaf and use Share with Sprout."
 			}
 		}
+	}
+
+	nonisolated private static func stage(_ file: URL) throws -> LeafPackage {
+		let copy = URL.temporaryDirectory.appendingPathComponent("Sprout.ipa")
+		try? FileManager.default.removeItem(at: copy)
+		try FileManager.default.copyItem(at: file, to: copy)
+		return try LeafPackage(url: copy)
 	}
 
 	private func endTransfer() {
@@ -103,5 +120,13 @@ struct UpdateView: View {
 		} catch {
 			message = error.localizedDescription
 		}
+	}
+}
+
+private final class LocalTransfer: NSObject, URLSessionTaskDelegate {
+	func urlSession(_ session: URLSession, task: URLSessionTask,
+					willPerformHTTPRedirection response: HTTPURLResponse,
+					newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+		completionHandler(nil)
 	}
 }

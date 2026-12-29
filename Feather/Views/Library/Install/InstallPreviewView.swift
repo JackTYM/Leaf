@@ -49,7 +49,7 @@ struct InstallPreviewView: View {
 			if let updateFile {
 				VStack(spacing: 12) {
 					Text("Update Leaf with Sprout").font(.headline)
-					Text("Choose Sprout in the share sheet, then confirm the update there. If Sprout is missing, install it from the Leaf source first.")
+					Text("Confirm the update in Sprout. If it didn’t open, use the share sheet or install Sprout from the Leaf source.")
 						.font(.footnote).multilineTextAlignment(.center)
 					ShareLink(item: updateFile) { Label("Share with Sprout", systemImage: "square.and.arrow.up") }
 						.buttonStyle(.borderedProminent)
@@ -104,7 +104,12 @@ struct InstallPreviewView: View {
 		} message: {
 			Text("Leaf has no local HTTPS certificate. Switching to Semi Local sends app metadata and the local download URL to api.palera.in for the install manifest. The IPA stays on your device.")
 		}
-		.onAppear(perform: _install)
+		.task(id: updateFile) {
+			if let updateFile, app.identifier == SproutHandoff.leafID {
+				await SproutTransfer.send(updateFile)
+			}
+		}
+		.onAppear { if updateFile == nil { _install() } }
 		
 		#if !targetEnvironment(macCatalyst)
 		.onAppear {
@@ -149,7 +154,10 @@ struct InstallPreviewView: View {
 	}
 	
 	private func _install() {
-		let handoff = !isSharing && _installationMethod == 0 && app.identifier == Bundle.main.bundleIdentifier
+		let selfUpdate = !isSharing && app.identifier == Bundle.main.bundleIdentifier
+		let canOpenSprout = selfUpdate && app.identifier == SproutHandoff.leafID &&
+			UIApplication.shared.canOpenURL(URL(string: "\(SproutHandoff.scheme)://update")!)
+		let handoff = selfUpdate && (canOpenSprout || _installationMethod == 0)
 		if !isSharing && !handoff && _installationMethod == 0 && _serverMethod == 0 &&
 			(ServerInstaller.getUrl("server", ext: "crt") == nil ||
 			 ServerInstaller.getUrl("server", ext: "pem") == nil ||

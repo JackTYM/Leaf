@@ -124,6 +124,7 @@
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>localdevvpn</string>
+		<string>io.github.jacktym.leafhelper</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>
