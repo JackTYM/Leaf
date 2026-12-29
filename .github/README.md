@@ -1,58 +1,36 @@
-[![GitHub Release](https://img.shields.io/github/v/release/claration/Feather?include_prereleases)](https://github.com/claration/Feather/releases)
-[![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/claration/Feather/total)](https://github.com/claration/Feather/releases)
-[![GitHub License](https://img.shields.io/github/license/claration/Feather?color=%23C96FAD)](https://github.com/claration/Feather/blob/main/LICENSE)
-[![Sponsor Me](https://img.shields.io/static/v1?label=Sponsor&message=%E2%9D%A4&logo=GitHub&color=%23fe8e86)](https://github.com/sponsors/khcrysalis)
+<img src="Leaf.svg" alt="Leaf" width="120">
 
-<div align="center">
+# Leaf
 
-<img title="Feather" alt="Feather" height="180" src="landing.png">
+Leaf is an independent fork of [Feather](https://github.com/claration/feather) for installing and updating iOS apps from AltStore-compatible sources.
 
-Sideloading app meant for developer certificates.
+## Install Leaf
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="demo-dark.png"><source media="(prefers-color-scheme: light)" srcset="demo-light.png"><img alt="Feather" src="demo-light.png"></picture></p>
+Add this URL in Feather under **Sources → +**.
 
+```text
+https://raw.githubusercontent.com/JackTYM/Leaf/main/app-repo.json
+```
 
-</div>
+You can also [download the IPA](https://github.com/JackTYM/Leaf/releases/latest/download/Leaf.ipa) and sign it with your own certificate. Leaf uses `io.github.jacktym.Leaf` and can coexist with Feather. Certificates, sources, and settings stay separate.
 
-## Features
+## Use your own repository
 
-- User friendly, and clean UI.
-- Sign and install applications.
-- Supports [AltStore](https://faq.altstore.io/distribute-your-apps/make-a-source#apps) repositories.
-- View detailed information about apps and your certificates.
-- Configurable signing options mainly for modifying the app, such as appearance and allowing support for the files app.
-  - This includes patching apps for compatibility and Liquid Glass.
-- Tweak support for advanced users, using [Ellekit](https://github.com/tealbathingsuit/ellekit) for injection. 
-  - Supports injecting `.deb` and `.dylib` files.
-- Actively maintained: always ensuring most apps get installed properly.
-- No tracking or analytics, ensuring user privacy.
-- Of course, open source and free.
+1. Import your signing certificate and provisioning profile in Leaf and select a working installation method.
+2. Add your repository under **Sources** and tap **Install** on an app. Leaf downloads the IPA, checks its bundle ID, signs it, and opens the installer. Confirm any iOS prompts.
+3. Pull down in **Sources** to refresh. **Updates** compares the repo version with the last signed version in Leaf. If installation was cancelled, retry from the signed copy in Library.
 
-## Download
+Long-press **Install** for **Download Only**. Manual signing remains available in Library.
 
-Visit [releases](https://github.com/claration/Feather/releases) and get the latest `.ipa`.
+## Installation notes for 1.0.0
 
-<a href="https://celloserenity.github.io/altdirect/?url=https://raw.githubusercontent.com/claration/Feather/refs/heads/main/app-repo.json" target="_blank">
-   <img src="https://github.com/CelloSerenity/altdirect/blob/main/assets/png/AltSource_Blue.png?raw=true" alt="Add AltSource" width="200">
-</a>
-<a href="https://github.com/claration/Feather/releases/latest/download/Feather.ipa" target="_blank">
-   <img src="https://github.com/CelloSerenity/altdirect/blob/main/assets/png/Download_Blue.png?raw=true" alt="Download .ipa" width="200">
-</a>
+Use Feather to update Leaf or Leaf to update Feather. The Server method cannot replace the app running the installer. The iDevice method has a separate self-update path that requires pairing and a tunnel.
 
-## Translating
+This release omits the expired upstream Fully Local TLS certificate. Use a valid replacement, Semi Local, or a configured iDevice installation. Semi Local uses an external service to generate the installation manifest.
 
-Feather now has translation support, all localizations are located in `Feather/Resources/Localizable.xcstrings`.
+## Build
 
-To add a new language, open Xcode and use the interface to add/contribute to languages.
-
-To properly contribute and test potentially test localizations, you can head over to the [contributing guide](./CONTRIBUTING.md).
-
-## Sponsors
-
-| Thanks to all my [sponsors](https://github.com/sponsors/claration)!! |
-|:--------------------------------------------------------------------:|
-| <img src="https://sponsors.claration.dev/sponsors.png">              |
-| _**"samara is cute" - Vendicated**_                                  |
+Clone with submodules, open `Feather.xcodeproj` in Xcode, and select the Feather scheme. The internal project name is retained for compatibility. The [vector icon](Leaf.svg) was redrawn from a ChatGPT Image concept.
 
 ## Acknowledgements
 
@@ -66,8 +44,6 @@ To properly contribute and test potentially test localizations, you can head ove
 - [Asspp](https://github.com/Lakr233/Asspp) - Some code for setting up the http server.
 - [plistworker](https://github.com/palera1n/plistworker) - Hosted on https://api.palera.in, This repository is the new repository for plistserver (now plistworker), the original repository is going to be abandoned due to the current owner not wanting to transfer because of the stars, even though I asked them to fork it in the first place, and it being primarily used for [Feather](https://github.com/claration/feather)'s userbase.
 
-## License 
+## License
 
-This project is licensed under the GPL-3.0 license. You can see the full details of the license [here](https://github.com/claration/Feather/blob/main/LICENSE). It's under this specific license because I wanted to make a project that is transparent to the user thats related to certificate paired sideloading, before this project there weren't any open source projects that filled in this gap.
-
-By contributing to this project, you agree to license your code under the GPL-3.0 license as well (including agreeing to license exceptions), ensuring that your work, like all other contributions, remains freely accessible and open.
+Leaf and its upstream project Feather are distributed under [GPL-3.0](../LICENSE). Leaf adds repository-driven signing, installation, update discovery, and new artwork.

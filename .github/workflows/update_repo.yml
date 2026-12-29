@@ -4,9 +4,12 @@ on:
   release:
     types: [published]
 
+permissions:
+  contents: write
+
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v3
@@ -14,22 +17,23 @@ jobs:
           fetch-depth: 0
           ref: main
 
-      - name: Dependencies
-        run: brew install jq
-
       - name: Update app-repo.json
         run: |
-          TAG="${{ github.event.release.tag_name }}"
+          TAG="$(jq -r '.release.tag_name' "$GITHUB_EVENT_PATH")"
+          SIZE="$(jq -er '.release.assets[] | select(.name == "Leaf.ipa") | .size' "$GITHUB_EVENT_PATH")"
           DATE="${{ github.event.release.published_at }}"
           VERSION="${TAG#v}"
 
-          DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/Feather.ipa"
+          DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/Leaf.ipa"
 
           jq \
+            --argjson size "$SIZE" \
             --arg version "$VERSION" \
             --arg date "$DATE" \
             --arg url "$DOWNLOAD_URL" \
             '
+            .apps[0].size = $size |
+            .apps[0].versions[0].size = $size |
             .apps[0].version = $version |
             .apps[0].versionDate = $date |
             .apps[0].downloadURL = $url |
@@ -49,6 +53,6 @@ jobs:
 
           git diff --cached --quiet && echo "No changes" && exit 0
 
-          git commit -m "chore: update repo for ${{ github.event.release.tag_name }}"
+          git commit -m "chore: update repo for $TAG"
 
           git push origin main
