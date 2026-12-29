@@ -21,13 +21,15 @@ class ServerInstaller: Identifiable, ObservableObject {
 	let id = UUID()
 	let port = Int.random(in: 4000...8000)
 	private var _needsShutdown = false
+	private let semiLocalRetry: Bool
 	
 	var packageUrl: URL?
 	var app: AppInfoPresentable
 	@ObservedObject var viewModel: InstallerStatusViewModel
 	private var _server: Application?
 
-	init(app: AppInfoPresentable, viewModel: InstallerStatusViewModel) throws {
+	init(app: AppInfoPresentable, viewModel: InstallerStatusViewModel, semiLocalRetry: Bool = false) throws {
+		self.semiLocalRetry = semiLocalRetry
 		self.app = app
 		self.viewModel = viewModel
 		try _setup()
@@ -104,10 +106,10 @@ class ServerInstaller: Identifiable, ObservableObject {
 	}
 		
 	func getServerMethod() -> Int {
-		UserDefaults.standard.integer(forKey: "Feather.serverMethod")
+		semiLocalRetry ? 1 : UserDefaults.standard.integer(forKey: "Feather.serverMethod")
 	}
 	
 	func getIPFix() -> Bool {
-		UserDefaults.standard.bool(forKey: "Feather.ipFix")
+		semiLocalRetry || UserDefaults.standard.bool(forKey: "Feather.ipFix")
 	}
 }

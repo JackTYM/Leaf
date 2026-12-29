@@ -25,6 +25,7 @@ struct InstallPreviewView: View {
 	@State private var installer: ServerInstaller?
 	@State private var updateFile: URL?
 	@State private var missingTLS = false
+	@State private var retryPackage: URL?
 	@State private var certificateTask: Task<Void, Never>?
 	@State private var certificateIssue = ""
 	
@@ -79,7 +80,7 @@ struct InstallPreviewView: View {
 			if let installer { SafariRepresentableView(url: installer.pageEndpoint).ignoresSafeArea() }
 		}
 		.onReceive(viewModel.$status) { newStatus in
-			if installer != nil, _serverMethod == 0 {
+			if installer?.getServerMethod() == 0 {
 				switch newStatus {
 				case .sendingManifest: LocalHTTPSCheck.record("iOS requested the manifest. Waiting for the IPA request.")
 				case .sendingPayload: LocalHTTPSCheck.record("iOS requested the IPA.")
@@ -95,7 +96,7 @@ struct InstallPreviewView: View {
 				onSuccess?()
 			}
 			if _installationMethod == 0 {
-				if case .sendingPayload = newStatus, _serverMethod == 1 {
+				if case .sendingPayload = newStatus, installer?.getServerMethod() == 1 {
 					_isWebviewPresenting = false
 				}
 				
@@ -120,14 +121,24 @@ struct InstallPreviewView: View {
 				}
 			}
 		}
-		.alert("Fully Local needs HTTPS", isPresented: $missingTLS) {
-			Button("Use Semi Local") {
-				_serverMethod = 1
-				_install()
+		.task(id: installer?.id) {
+			guard let id = installer?.id, installer?.getServerMethod() == 0 else { return }
+			do { try await Task.sleep(for: .seconds(15)) } catch { return }
+			manifestFailed(id, message: "iOS didn’t request the manifest within 15 seconds. Check the HTTPS certificate and hostname.")
+		}
+		.alert("Fully Local couldn’t start", isPresented: $missingTLS) {
+			if retryPackage != nil {
+				Button("Retry Fully Local") { retryServer(semiLocal: false) }
+				Button("Use Semi Local Once") { retryServer(semiLocal: true) }
+			} else {
+				Button("Use Semi Local") {
+					_serverMethod = 1
+					_install()
+				}
 			}
 			Button("Cancel", role: .cancel) { dismiss() }
 		} message: {
-			Text("\(certificateIssue) See Settings → Installation for details. Switching to Semi Local sends app metadata and the local download URL to api.palera.in for the install manifest. The IPA stays on your device.")
+			Text("\(certificateIssue) See Settings → Installation for details. Semi Local sends app metadata and the local download URL to api.palera.in for the install manifest. The IPA stays on your device.")
 		}
 		.task(id: updateFile) {
 			if let updateFile, app.identifier == SproutHandoff.leafID {
@@ -185,6 +196,46 @@ struct InstallPreviewView: View {
 		.animation(.easeInOut(duration: 0.3), value: viewModel.isCompleted)
 	}
 	
+	@MainActor
+	private func startServer(_ package: URL, semiLocalRetry: Bool = false) throws {
+		let server = try ServerInstaller(app: app, viewModel: viewModel, semiLocalRetry: semiLocalRetry)
+		server.packageUrl = package
+		installer = server
+		viewModel.status = .ready
+		guard server.getServerMethod() == 0 else {
+			_isWebviewPresenting = true
+			return
+		}
+		LocalHTTPSCheck.record("Server started. Waiting for the manifest request.")
+		let id = server.id
+		UIApplication.shared.open(URL(string: server.iTunesLink)!) { opened in
+			if !opened { manifestFailed(id, message: "iOS declined to open the installation link.") }
+		}
+	}
+
+	@MainActor
+	private func manifestFailed(_ id: UUID, message: String) {
+		guard let server = installer, server.id == id, case .ready = viewModel.status else { return }
+		retryPackage = server.packageUrl
+		installer = nil
+		LocalHTTPSCheck.record(message)
+		certificateIssue = message
+		missingTLS = true
+	}
+
+	private func retryServer(semiLocal: Bool) {
+		guard let retryPackage else { return }
+		do {
+			try startServer(retryPackage, semiLocalRetry: semiLocal)
+			self.retryPackage = nil
+		} catch {
+			viewModel.status = .broken(error)
+			UIAlertController.showAlertWithOk(title: .localized("Install"), message: error.localizedDescription) {
+				dismiss()
+			}
+		}
+	}
+
 	private func _install() {
 		let selfUpdate = !isSharing && app.identifier == Bundle.main.bundleIdentifier
 		let canOpenSprout = selfUpdate && app.identifier == SproutHandoff.leafID &&
@@ -231,37 +282,11 @@ struct InstallPreviewView: View {
 				} else if await !isSharing {
 					if await _installationMethod == 0 {
 						try await MainActor.run {
-							let server: ServerInstaller
 							do {
-								server = try ServerInstaller(app: app, viewModel: viewModel)
+								try startServer(packageUrl)
 							} catch {
 								if fullyLocal { LocalHTTPSCheck.record("Local server setup failed. Run Test Local HTTPS.") }
 								throw error
-							}
-							server.packageUrl = packageUrl
-							installer = server
-							viewModel.status = .ready
-							if _serverMethod == 0 {
-								LocalHTTPSCheck.record("Server started. Waiting for the manifest request.")
-								UIApplication.shared.open(URL(string: server.iTunesLink)!) { opened in
-									if !opened {
-										LocalHTTPSCheck.record("iOS declined to open the installation link.")
-										viewModel.status = .broken(URLError(.unsupportedURL))
-									}
-								}
-							} else {
-								_isWebviewPresenting = true
-							}
-						}
-						
-						if case .installing = await viewModel.status {
-							let task = await startInstallProgressPolling(
-								bundleID: app.identifier!,
-								viewModel: viewModel
-							)
-
-							await MainActor.run {
-								progressTask = task
 							}
 						}
 					} else if await _installationMethod == 1 {

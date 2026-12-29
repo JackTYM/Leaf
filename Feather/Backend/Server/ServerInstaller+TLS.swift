@@ -34,7 +34,7 @@ extension ServerInstaller {
 		
 		app.http.server.configuration.hostname = sni()
 		app.http.server.configuration.tcpNoDelay = true
-		let loopback = sni() == "127.0.0.1" || sni() == "*.backloop.dev"
+		let loopback = sni() == "127.0.0.1" || sni() == Self.backloopHost
 		app.http.server.configuration.address = .hostname(loopback ? "127.0.0.1" : "0.0.0.0", port: port)
 		app.http.server.configuration.port = port
 		app.routes.defaultMaxBodySize = "128mb"
@@ -74,13 +74,17 @@ extension ServerInstaller {
 		)
 	}
 	
+	static let backloopHost = "leaf.backloop.dev"
+
 	static func readCommonName() -> String? {
 		guard let url = Self.getUrl("commonName", ext: "txt") else {
 			return nil
 		}
 		
-		return try? String(contentsOf: url, encoding: .utf8)
+		let name = try? String(contentsOf: url, encoding: .utf8)
 			.trimmingCharacters(in: .whitespacesAndNewlines)
+		// The pack supplies a certificate pattern, not a DNS hostname.
+		return name == "*.backloop.dev" ? backloopHost : name
 	}
 }
 

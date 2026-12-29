@@ -83,8 +83,8 @@ enum LocalHTTPSCheck {
 			if start > Date() { lines.append("Not valid until \(start.formatted()).") }
 			lines.append(end < Date() ? "Expired \(end.formatted())." : "Expires \(end.formatted()).")
 		}
-		if ServerInstaller.readCommonName()?.hasPrefix("*.") == true {
-			lines.append("Wildcard hostname. Testing the literal address used by the installer.")
+		if ServerInstaller.readCommonName() == ServerInstaller.backloopHost {
+			lines.append("Testing \(ServerInstaller.backloopHost) on loopback.")
 		}
 		if ServerInstaller.hasTLSFiles {
 			lines.append(await probe())
