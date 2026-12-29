@@ -202,7 +202,7 @@ extension SigningHandler {
 			infoDictionary.removeObject(forKey: "CFBundleURLTypes")
 		} else if let installScheme {
 			var types = infoDictionary["CFBundleURLTypes"] as? [[String: Any]] ?? []
-			types.append(["CFBundleURLName": installScheme, "CFBundleURLSchemes": [installScheme]])
+			types.append(["CFBundleTypeRole": "Editor", "CFBundleURLName": installScheme, "CFBundleURLSchemes": [installScheme]])
 			infoDictionary["CFBundleURLTypes"] = types
 		}
 		

@@ -44,7 +44,8 @@ final class ZsignHandler {
 			throw SigningFileHandlerError.missingCertifcate
 		}
 
-		let _ = Zsign.sign(
+		// Native setup failures return before the completion callback runs.
+		guard Zsign.sign(
 			appPath: _appUrl.relativePath,
 			provisionPath: Storage.shared.getFile(.provision, from: cert)?.path ?? "",
 			p12Path: Storage.shared.getFile(.certificate, from: cert)?.path ?? "",
@@ -56,11 +57,11 @@ final class ZsignHandler {
 					self.hadError = SigningFileHandlerError.signFailed
 				}
 			}
-		)
+		) else { throw SigningFileHandlerError.signFailed }
 	}
 	
 	func adhocSign() async throws {
-		let _ = Zsign.sign(
+		guard Zsign.sign(
 			appPath: _appUrl.relativePath,
 			entitlementsPath: _options.appEntitlementsFile?.path ?? "",
 			adhoc: true,
@@ -70,6 +71,6 @@ final class ZsignHandler {
 					self.hadError = SigningFileHandlerError.signFailed
 				}
 			}
-		)
+		) else { throw SigningFileHandlerError.signFailed }
 	}
 }

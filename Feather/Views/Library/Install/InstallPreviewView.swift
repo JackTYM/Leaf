@@ -34,6 +34,7 @@ struct InstallPreviewView: View {
 	private let installScheme: String?
 	private let onSuccess: (() -> Void)?
 	@State private var unconfirmed = false
+	@State private var previousVersion: String?
 
 	init(app: AppInfoPresentable, isSharing: Bool = false, installScheme: String? = nil, onSuccess: (() -> Void)? = nil) {
 		self.onSuccess = onSuccess
@@ -57,6 +58,30 @@ struct InstallPreviewView: View {
 		ZStack {
 			if certificateTask != nil {
 				ProgressView("Downloading SSL certificates…")
+			} else if unconfirmed, let server = installer, let package = server.packageUrl {
+				VStack(spacing: 10) {
+					Text("\(app.name ?? "App") \(app.version ?? "")").font(.headline)
+					Text(server.getServerMethod() == 1
+						 ? "Semi Local sent the IPA. Leaf couldn’t verify installation."
+						 : "Fully Local sent the IPA. Leaf couldn’t verify installation.")
+						.font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+					HStack {
+						Button("Retry Install") {
+							retryPackage = package
+							unconfirmed = false
+							viewModel.installProgress = 0
+							#if !targetEnvironment(macCatalyst)
+							BackgroundAudioManager.shared.start()
+							#endif
+							retryServer(semiLocal: server.getServerMethod() == 1)
+						}
+						.buttonStyle(.borderedProminent)
+						ShareLink(item: package) { Label("Export IPA", systemImage: "square.and.arrow.up") }
+							.buttonStyle(.bordered)
+					}
+					Button("Close") { dismiss() }
+				}
+				.padding(.horizontal)
 			} else if let updateFile {
 				VStack(spacing: 12) {
 					Text("Update Leaf with Sprout").font(.headline)
@@ -80,14 +105,15 @@ struct InstallPreviewView: View {
 			if let installer { SafariRepresentableView(url: installer.pageEndpoint).ignoresSafeArea() }
 		}
 		.onReceive(viewModel.$status) { newStatus in
-			if installer?.getServerMethod() == 0 {
+			if let installer {
+				let method = installer.getServerMethod() == 1 ? "Semi Local" : "Fully Local"
 				switch newStatus {
-				case .sendingManifest: LocalHTTPSCheck.record("iOS requested the manifest. Waiting for the IPA request.")
-				case .sendingPayload: LocalHTTPSCheck.record("iOS requested the IPA.")
-				case .installing: LocalHTTPSCheck.record("IPA sent. Waiting for installation.")
-				case .completed(.success): LocalHTTPSCheck.record("Installer reported completion.")
+				case .sendingManifest: LocalHTTPSCheck.record("\(method) · iOS requested the manifest.")
+				case .sendingPayload: LocalHTTPSCheck.record("\(method) · iOS requested the IPA.")
+				case .installing: LocalHTTPSCheck.record("\(method) · IPA sent. Waiting for installation.")
+				case .completed(.success): LocalHTTPSCheck.record("\(method) · Installer reported completion.")
 				case .completed(.failure), .broken:
-					LocalHTTPSCheck.record(unconfirmed ? "IPA sent. Couldn’t confirm installation." : "Transfer or installation failed.")
+					LocalHTTPSCheck.record(unconfirmed ? "\(method) · IPA sent. Installation unconfirmed." : "\(method) · Transfer or installation failed.")
 				default: break
 				}
 			}
@@ -172,7 +198,7 @@ struct InstallPreviewView: View {
 	
 	@ViewBuilder
 	private func _status() -> some View {
-		Label(unconfirmed ? "Couldn’t verify install" : viewModel.statusLabel, systemImage: viewModel.statusImage)
+		Label(viewModel.statusLabel, systemImage: viewModel.statusImage)
 			.padding()
 			.labelStyle(.titleAndIcon)
 			.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -198,15 +224,17 @@ struct InstallPreviewView: View {
 	
 	@MainActor
 	private func startServer(_ package: URL, semiLocalRetry: Bool = false) throws {
+		previousVersion = installedVersion()
 		let server = try ServerInstaller(app: app, viewModel: viewModel, semiLocalRetry: semiLocalRetry)
 		server.packageUrl = package
 		installer = server
 		viewModel.status = .ready
 		guard server.getServerMethod() == 0 else {
+			LocalHTTPSCheck.record("Semi Local started. Waiting for the IPA request.")
 			_isWebviewPresenting = true
 			return
 		}
-		LocalHTTPSCheck.record("Server started. Waiting for the manifest request.")
+		LocalHTTPSCheck.record("Fully Local · Server started. Waiting for the manifest request.")
 		let id = server.id
 		UIApplication.shared.open(URL(string: server.iTunesLink)!) { opened in
 			if !opened { manifestFailed(id, message: "iOS declined to open the installation link.") }
@@ -326,6 +354,21 @@ struct InstallPreviewView: View {
 		}
 	}
 	
+	@MainActor
+	private func installedVersion() -> String? {
+		guard let id = app.identifier else { return nil }
+		var version: NSString?
+		return LeafIsInstalled(id, &version) ? version as String? : nil
+	}
+
+	@MainActor
+	private func verified(_ scheme: String, ended: Bool) -> Bool {
+		if RepositoryStore.registered(scheme) { return true }
+		// An existing copy of the same version cannot prove a reinstall succeeded.
+		guard ended, let target = app.version, !target.isEmpty, target != previousVersion else { return false }
+		return installedVersion() == target
+	}
+
 	private func startInstallProgressPolling(
 		bundleID: String,
 		viewModel: InstallerStatusViewModel
@@ -355,8 +398,8 @@ struct InstallPreviewView: View {
 				let ended = hasStarted && rawProgress == 0
 				if let installScheme {
 					// Progress returns to zero on failure too. Wait for this build’s marker.
-					if await !RepositoryStore.registered(installScheme) {
-						if ended { deadline = min(deadline, Date().addingTimeInterval(8)) }
+					if await !verified(installScheme, ended: ended) {
+						if ended { deadline = min(deadline, Date().addingTimeInterval(15)) }
 						if Date() >= deadline {
 							await MainActor.run {
 								unconfirmed = true

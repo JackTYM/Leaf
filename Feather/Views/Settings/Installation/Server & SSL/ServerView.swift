@@ -71,12 +71,6 @@ struct ServerView: View {
 					if !report.isEmpty {
 						Text(report).font(.footnote).textSelection(.enabled)
 					}
-					if !lastAttempt.isEmpty {
-						VStack(alignment: .leading, spacing: 4) {
-							Text("Last Fully Local install").font(.subheadline.bold())
-							Text(lastAttempt).font(.footnote).textSelection(.enabled)
-						}
-					}
 					Text("Leaf downloads the shared Backloop pack on the first Fully Local install if needed. The archived certificate has expired and iOS may reject it. Custom files in Documents take priority.")
 						.font(.footnote).foregroundStyle(.secondary)
 				}
@@ -84,6 +78,11 @@ struct ServerView: View {
 				Section {
 					Text("Semi Local sends app metadata and the local download URL to api.palera.in. The IPA stays on this device.")
 						.font(.footnote).foregroundStyle(.secondary)
+				}
+			}
+			if !lastAttempt.isEmpty {
+				Section("Last server install") {
+					Text(lastAttempt).font(.footnote).textSelection(.enabled)
 				}
 			}
 		}

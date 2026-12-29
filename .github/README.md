@@ -44,7 +44,7 @@ Fully Local requires an iOS-trusted certificate for a hostname that resolves to 
 
 ### Diagnose Fully Local
 
-Under **Settings → Installation**, select **Server → Fully Local** and tap **Test Local HTTPS**. Leaf checks the files and certificate dates, then requests a temporary health endpoint using the configured hostname and normal iOS trust checks. No IPA is served by the test. After a real Fully Local attempt, **Last Fully Local install** shows the latest stage. Sprout handoffs and Semi Local installs use a separate path.
+Under **Settings → Installation**, select **Server → Fully Local** and tap **Test Local HTTPS**. Leaf checks the files and certificate dates, then requests a temporary health endpoint using the configured hostname and normal iOS trust checks. No IPA is served by the test. **Last server install** shows the latest stage, including a one-time Semi Local retry. If Leaf cannot confirm a repository install after transfer, **Retry Install** reuses the signed IPA and **Export IPA** saves a copy for troubleshooting.
 
 ## Build
 
