@@ -24,19 +24,27 @@ You can also [download the IPA](https://github.com/JackTYM/Leaf/releases/latest/
 
 Long-press **Install** for **Download Only**. Manual signing remains available in Library.
 
-## Installation notes for 1.0.0
+## Update Leaf using Sprout
 
-Use Feather to update Leaf or Leaf to update Feather. The Server method cannot replace the app running the installer. The iDevice method has a separate self-update path that requires pairing and a tunnel.
+Install Sprout from the same source first. Keep Leaf’s original bundle ID and sign its update with the same team as your installed copy.
 
-This release omits the expired upstream Fully Local TLS certificate. Use a valid replacement, Semi Local, or a configured iDevice installation. Semi Local uses an external service to generate the installation manifest.
+- **From Leaf 1.0.0** download and sign the new Leaf IPA. In Library, long-press the signed copy, select **Export**, then choose the exported IPA in Sprout.
+- **From Leaf 1.0.1 onward** start the update and use **Share with Sprout**. Select Sprout from the share sheet or save the file and open it in Sprout.
+
+Confirm **Install Leaf** in Sprout and keep it open during the transfer. Sprout checks the bundle ID and version format. Only open packages from sources you trust. iOS verifies the signature. Sprout does not need access to your signing keys.
+
+Sprout uses Semi Local with a loopback-only server. The manifest service at api.palera.in receives the app name, bundle ID, version and local download URL. The IPA stays on the device. This requires internet access. On Leaf 1.0.0, try **Only use localhost address** when using cellular data.
+
+Fully Local requires a valid TLS certificate. The release IPAs omit the expired upstream certificate. The iDevice method in Leaf requires pairing and a tunnel.
 
 ## Build
 
-Clone with submodules, open `Feather.xcodeproj` in Xcode, and select the Feather scheme. The internal project name is retained for compatibility. The [vector icon](Leaf.svg) was redrawn from a ChatGPT Image concept.
+Clone with submodules, open `Feather.xcodeproj` in Xcode, and select the Feather scheme. Build the companion with the Sprout scheme in `Sprout.xcodeproj`. The internal project name is retained for compatibility. The [vector icon](Leaf.svg) was redrawn from a ChatGPT Image concept.
 
 ## Acknowledgements
 
 - [C (@claration)](https://github.com/claration) created Feather. [Asami](https://github.com/Nyasami) contributed to Feather’s development, and [Lakhan Lothiyi](https://github.com/llsc12) worked on AltStore repository support.
+- [ZIPFoundation](https://github.com/weichsel/ZIPFoundation) reads the app metadata in Sprout.
 - [idevice](https://github.com/jkcoxson/idevice) provides device communication for installation.
 - [backloop.dev](https://backloop.dev/) provides local HTTPS certificates.
 - [Vapor](https://github.com/vapor/vapor) powers the local web server, with setup code from [Asspp](https://github.com/Lakr233/Asspp).

@@ -14,6 +14,12 @@
       "tintColor": "099B77",
       "versions": [
         {
+          "version": "1.0.1",
+          "date": "2026-12-29T06:03:41Z",
+          "size": 16227405,
+          "downloadURL": "https://github.com/JackTYM/Leaf/releases/download/v1.0.1/Leaf.ipa"
+        },
+        {
           "version": "1.0.0",
           "date": "2026-12-29T05:38:30Z",
           "size": 16226395,
@@ -21,10 +27,32 @@
         }
       ],
       "appPermissions": {},
-      "versionDate": "2026-12-29T05:38:30Z",
+      "versionDate": "2026-12-29T06:03:41Z",
+      "version": "1.0.1",
+      "size": 16227405,
+      "downloadURL": "https://github.com/JackTYM/Leaf/releases/download/v1.0.1/Leaf.ipa"
+    },
+    {
+      "name": "Sprout",
+      "bundleIdentifier": "io.github.jacktym.LeafHelper",
+      "developerName": "JackTYM",
+      "iconURL": "https://raw.githubusercontent.com/JackTYM/Leaf/main/Sprout/Assets.xcassets/AppIcon.appiconset/Sprout.png",
+      "localizedDescription": "Install a signed Leaf update while Leaf is closed. Open the exported IPA from Files or choose Sprout in Leaf\u2019s share sheet. Uses Semi Local installation.",
+      "subtitle": "Leaf update helper",
+      "tintColor": "13845E",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-29T06:03:41Z",
+          "size": 7885456,
+          "downloadURL": "https://github.com/JackTYM/Leaf/releases/download/v1.0.1/Sprout.ipa"
+        }
+      ],
+      "appPermissions": {},
       "version": "1.0.0",
-      "size": 16226395,
-      "downloadURL": "https://github.com/JackTYM/Leaf/releases/download/v1.0.0/Leaf.ipa"
+      "versionDate": "2026-12-29T06:03:41Z",
+      "size": 7885456,
+      "downloadURL": "https://github.com/JackTYM/Leaf/releases/download/v1.0.1/Sprout.ipa"
     }
   ],
   "news": []

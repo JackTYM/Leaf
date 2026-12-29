@@ -1,0 +1,44 @@
+name: Sprout
+packages:
+  Vapor:
+    url: https://github.com/vapor/vapor
+    exactVersion: 4.104.0
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation
+    exactVersion: 0.9.20
+targets:
+  Sprout:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - Sprout
+      - Feather/Backend/Server
+      - IDeviceKitten/Sources/IDeviceSwift/InstallationProxy/InstallerStatusViewModel.swift
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: io.github.jacktym.LeafHelper
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) SPROUT"
+      MARKETING_VERSION: 1.0.0
+      CURRENT_PROJECT_VERSION: 1
+      SWIFT_VERSION: 5.0
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Sprout/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Leaf Update
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes: [io.github.jacktym.leaf.update]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: io.github.jacktym.leaf.update
+            UTTypeDescription: Signed Leaf update
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [leafupdate]
+    dependencies:
+      - package: Vapor
+      - package: ZIPFoundation

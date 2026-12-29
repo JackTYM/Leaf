@@ -22,7 +22,9 @@ struct InstallPreviewView: View {
 	
 	var app: AppInfoPresentable
 	@StateObject var viewModel: InstallerStatusViewModel
-	@StateObject var installer: ServerInstaller
+	@State private var installer: ServerInstaller?
+	@State private var updateFile: URL?
+	@State private var missingTLS = false
 	
 	@State var isSharing: Bool
 	
@@ -31,7 +33,6 @@ struct InstallPreviewView: View {
 		self.isSharing = isSharing
 		let viewModel = InstallerStatusViewModel(isIdevice: UserDefaults.standard.integer(forKey: "Feather.installationMethod") == 1)
 		self._viewModel = StateObject(wrappedValue: viewModel)
-		self._installer = StateObject(wrappedValue: try! ServerInstaller(app: app, viewModel: viewModel))
 	}
 	
 	// MARK: Body
@@ -45,27 +46,30 @@ struct InstallPreviewView: View {
 		}()
 		
 		ZStack {
-			InstallProgressView(app: app, viewModel: viewModel)
-			_status()
-			_button()
+			if let updateFile {
+				VStack(spacing: 12) {
+					Text("Update Leaf with Sprout").font(.headline)
+					Text("Choose Sprout in the share sheet, then confirm the update there. If Sprout is missing, install it from the Leaf source first.")
+						.font(.footnote).multilineTextAlignment(.center)
+					ShareLink(item: updateFile) { Label("Share with Sprout", systemImage: "square.and.arrow.up") }
+						.buttonStyle(.borderedProminent)
+				}
+				.padding()
+			} else {
+				InstallProgressView(app: app, viewModel: viewModel)
+				_status()
+				_button()
+			}
 		}
 		.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
 		.background(Color(UIColor.secondarySystemBackground))
 		.cornerRadius(cornerRadius)
 		.padding()
 		.sheet(isPresented: $_isWebviewPresenting) {
-			SafariRepresentableView(url: installer.pageEndpoint).ignoresSafeArea()
+			if let installer { SafariRepresentableView(url: installer.pageEndpoint).ignoresSafeArea() }
 		}
 		.onReceive(viewModel.$status) { newStatus in
 			if _installationMethod == 0 {
-				if case .ready = newStatus {
-					if _serverMethod == 0 {
-						UIApplication.shared.open(URL(string: installer.iTunesLink)!)
-					} else if _serverMethod == 1 {
-						_isWebviewPresenting = true
-					}
-				}
-				
 				if case .sendingPayload = newStatus, _serverMethod == 1 {
 					_isWebviewPresenting = false
 				}
@@ -90,6 +94,15 @@ struct InstallPreviewView: View {
 					break
 				}
 			}
+		}
+		.alert("Fully Local needs HTTPS", isPresented: $missingTLS) {
+			Button("Use Semi Local") {
+				_serverMethod = 1
+				_install()
+			}
+			Button("Cancel", role: .cancel) { dismiss() }
+		} message: {
+			Text("Leaf has no local HTTPS certificate. Switching to Semi Local sends app metadata and the local download URL to api.palera.in for the install manifest. The IPA stays on your device.")
 		}
 		.onAppear(perform: _install)
 		
@@ -136,14 +149,15 @@ struct InstallPreviewView: View {
 	}
 	
 	private func _install() {
-		guard isSharing || app.identifier != Bundle.main.bundleIdentifier! || _installationMethod == 1 else {
-			UIAlertController.showAlertWithOk(
-				title: .localized("Install"),
-				message: .localized("You cannot update ‘%@‘ with itself, please use an alternative tool to update it.", arguments: Bundle.main.name)
-			)
+		let handoff = !isSharing && _installationMethod == 0 && app.identifier == Bundle.main.bundleIdentifier
+		if !isSharing && !handoff && _installationMethod == 0 && _serverMethod == 0 &&
+			(ServerInstaller.getUrl("server", ext: "crt") == nil ||
+			 ServerInstaller.getUrl("server", ext: "pem") == nil ||
+			 ServerInstaller.getUrl("commonName", ext: "txt") == nil) {
+			missingTLS = true
 			return
 		}
-				
+
 		Task.detached {
 			do {
 				let handler = await ArchiveHandler(app: app, viewModel: viewModel)
@@ -151,11 +165,22 @@ struct InstallPreviewView: View {
 				
 				let packageUrl = try await handler.archive()
 				
-				if await !isSharing {
+				if handoff {
+					let file = packageUrl.deletingLastPathComponent().appendingPathComponent("Leaf.leafupdate")
+					try FileManager.default.moveItem(at: packageUrl, to: file)
+					await MainActor.run { updateFile = file }
+				} else if await !isSharing {
 					if await _installationMethod == 0 {
-						await MainActor.run {
-							installer.packageUrl = packageUrl
+						try await MainActor.run {
+							let server = try ServerInstaller(app: app, viewModel: viewModel)
+							server.packageUrl = packageUrl
+							installer = server
 							viewModel.status = .ready
+							if _serverMethod == 0 {
+								UIApplication.shared.open(URL(string: server.iTunesLink)!)
+							} else {
+								_isWebviewPresenting = true
+							}
 						}
 						
 						if case .installing = await viewModel.status {
