@@ -16,6 +16,7 @@ struct SourcesView: View {
 	#if !NIGHTLY && !DEBUG
 		@AppStorage("Feather.shouldStar") private var _shouldStar: Int = 0
 	#endif
+	@ObservedObject private var store = RepositoryStore.shared
 	@StateObject var viewModel = SourcesViewModel.shared
 	@State private var _isAddingPresenting = false
 	@State private var _addingSourceLoading = false
@@ -31,11 +32,40 @@ struct SourcesView: View {
 		animation: .snappy
 	) private var _sources: FetchedResults<AltSource>
 	
+	private var updates: [SourceAppProvenance] {
+		_filteredSources.flatMap { source -> [SourceAppProvenance] in
+			guard let url = source.sourceURL, let repository = viewModel.sources[source],
+				  store.latest[url] != nil else { return [] }
+			return repository.apps.compactMap { app in
+				guard let info = SourceAppProvenance(sourceURL: url, repository: repository, app: app),
+					  info.sourceAppDownloadURL != nil, store.hasUpdate(info) else { return nil }
+				return info
+			}
+		}
+	}
+
 	// MARK: Body
 	var body: some View {
 		NBNavigationView(.localized("Sources")) {
 			NBListAdaptable {
 				if !_filteredSources.isEmpty {
+					let available = updates
+					if !available.isEmpty {
+						Section("Updates") {
+							ForEach(available, id: \.sourceVersionID) { info in
+								HStack {
+									VStack(alignment: .leading) {
+										Text(info.sourceAppName ?? info.sourceAppIdentifier).font(.headline)
+										Text("\(store.previousVersion(info) ?? "") → \(info.sourceAppVersion ?? "")")
+											.font(.subheadline).foregroundStyle(.secondary)
+									}
+									Spacer()
+									Button("Update") { store.start(info) }
+										.buttonStyle(.bordered).buttonBorderShape(.capsule)
+								}
+							}
+						}
+					}
 					Section {
 						NavigationLink {
 							SourceAppsView(object: Array(_sources), viewModel: viewModel)

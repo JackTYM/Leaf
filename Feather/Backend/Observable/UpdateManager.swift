@@ -94,7 +94,7 @@ final class UpdateManager: ObservableObject {
 	) -> [String: AppUpdate] {
 		var foundUpdates: [String: AppUpdate] = [:]
 		let metadataByUUID = Storage.shared.getSourceMetadata().reduce(into: [String: AppSourceMetadata]()) {
-			$0[$1.appUUID] = $1
+			if let uuid = $1.appUUID { $0[uuid] = $1 }
 		}
 		let metadataCandidates = localApps.compactMap { app -> SourceMetadataCandidate? in
 			guard
@@ -173,10 +173,6 @@ final class UpdateManager: ObservableObject {
 					continue
 				}
 				
-				guard remoteVersion != sourceAppVersion else {
-					continue
-				}
-				
 				guard let downloadURL = remoteApp.currentDownloadUrl else {
 					continue
 				}
@@ -185,7 +181,7 @@ final class UpdateManager: ObservableObject {
 					sourceURL: sourceURL,
 					repository: repository,
 					app: remoteApp
-				) else {
+				), provenance.isNewer(than: sourceAppVersion ?? localApp.version) else {
 					continue
 				}
 				

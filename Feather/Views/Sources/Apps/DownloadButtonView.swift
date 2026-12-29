@@ -16,6 +16,7 @@ struct DownloadButtonView: View {
 	let app: ASRepository.App
 	@ObservedObject private var downloadManager = DownloadManager.shared
 
+	@ObservedObject private var store = RepositoryStore.shared
 	@State private var downloadProgress: Double = 0
 	@State private var cancellable: AnyCancellable?
 
@@ -41,16 +42,15 @@ struct DownloadButtonView: View {
 				}
 				.compatTransition()
 			} else {
+				let sourceInfo = _sourceProvenance()
 				Button {
-					if let url = app.currentDownloadUrl {
-						_ = downloadManager.startDownload(
-							from: url,
-							id: app.currentUniqueId,
-							sourceProvenance: _sourceProvenance()
-						)
+					if let sourceInfo {
+						store.start(sourceInfo)
+					} else {
+						downloadOnly()
 					}
 				} label: {
-					Text(.localized("Get"))
+					Text(sourceInfo.map { store.hasUpdate($0) ? "Update" : "Install" } ?? .localized("Get"))
 						.lineLimit(0)
 						.font(.headline.bold())
 						.foregroundStyle(Color.accentColor)
@@ -60,6 +60,10 @@ struct DownloadButtonView: View {
 						.clipShape(Capsule())
 				}
 				.buttonStyle(.borderless)
+				.disabled(app.currentDownloadUrl == nil)
+				.contextMenu {
+					Button("Download Only") { downloadOnly() }
+				}
 				.compatTransition()
 			}
 		}
@@ -69,6 +73,11 @@ struct DownloadButtonView: View {
 			setupObserver()
 		}
 		.animation(.easeInOut(duration: 0.3), value: downloadManager.getDownload(by: app.currentUniqueId) != nil)
+	}
+
+	private func downloadOnly() {
+		guard let url = app.currentDownloadUrl else { return }
+		_ = downloadManager.startDownload(from: url, id: app.currentUniqueId, sourceProvenance: _sourceProvenance())
 	}
 
 	private func setupObserver() {

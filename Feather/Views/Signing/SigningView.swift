@@ -120,29 +120,7 @@ struct SigningView: View {
 			.animation(.smooth, value: _isSigning)
 		}
 		.onAppear {
-			// ppq protection
-			if
-				_optionsManager.options.ppqProtection,
-				let identifier = app.identifier,
-				let cert = _selectedCert(),
-				cert.ppQCheck
-			{
-				_temporaryOptions.appIdentifier = "\(identifier).\(_optionsManager.options.ppqString)"
-			}
-			
-			if
-				let currentBundleId = app.identifier,
-				let newBundleId = _temporaryOptions.identifiers[currentBundleId]
-			{
-				_temporaryOptions.appIdentifier = newBundleId
-			}
-			
-			if
-				let currentName = app.name,
-				let newName = _temporaryOptions.displayNames[currentName]
-			{
-				_temporaryOptions.appName = newName
-			}
+			_temporaryOptions.applyDefaults(for: app, certificate: _selectedCert())
 		}
 	}
 }
@@ -311,5 +289,17 @@ extension SigningView {
 				dismiss()
 			}
 		}
+	}
+}
+
+extension Options {
+	mutating func applyDefaults(for app: AppInfoPresentable, certificate: CertificatePair?) {
+		if let identifier = app.identifier {
+			if ppqProtection, certificate?.ppQCheck == true {
+				appIdentifier = "\(identifier).\(ppqString)"
+			}
+			if let mapped = identifiers[identifier] { appIdentifier = mapped }
+		}
+		if let name = app.name, let mapped = displayNames[name] { appName = mapped }
 	}
 }

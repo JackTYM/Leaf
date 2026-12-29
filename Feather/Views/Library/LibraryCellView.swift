@@ -111,8 +111,8 @@ struct LibraryCellView: View {
 				selectedInstallAppPresenting = AnyApp(base: app)
 			}
 			if let update = _signedUpdateConfirmation {
-				Button(.localized("Download Update"), systemImage: "arrow.down.circle") {
-					_startUpdateDownload(update)
+				Button(.localized("Update"), systemImage: "arrow.down.circle") {
+					RepositoryStore.shared.start(update.sourceProvenance)
 				}
 			}
 			Button(.localized("Cancel"), role: .cancel) {}
@@ -176,7 +176,7 @@ extension LibraryCellView {
 					_signedUpdateConfirmation = update
 					_isSignedUpdateConfirmationPresented = true
 				} else {
-					_startUpdateDownload(update)
+					RepositoryStore.shared.start(update.sourceProvenance)
 				}
 			}
 		}
@@ -223,7 +223,7 @@ extension LibraryCellView {
 					}
 				} else {
 					Button {
-						_startUpdateDownload(update)
+						RepositoryStore.shared.start(update.sourceProvenance)
 					} label: {
 						FRExpirationPillView(
 							title: .localized("Update"),
@@ -255,13 +255,5 @@ extension LibraryCellView {
 			}
 		}
 		.buttonStyle(.borderless)
-	}
-	
-	private func _startUpdateDownload(_ update: AppUpdate) {
-		_ = DownloadManager.shared.startDownload(
-			from: update.downloadURL,
-			id: "FeatherManualDownload_Update_\(update.localUUID)",
-			sourceProvenance: update.sourceProvenance
-		)
 	}
 }

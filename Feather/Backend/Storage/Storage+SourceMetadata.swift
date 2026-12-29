@@ -19,6 +19,11 @@ struct SourceAppProvenance: Equatable {
 	let sourceAppVersionDate: Date?
 	let sourceAppDownloadURL: URL?
 	
+	func isNewer(than local: String?) -> Bool {
+		guard let local, !local.isEmpty, let remote = sourceAppVersion, !remote.isEmpty else { return false }
+		return remote.compare(local, options: .numeric) == .orderedDescending
+	}
+
 	var sourceVersionID: String {
 		[
 			sourceRepositoryIdentifier ?? sourceRepositoryURL.absoluteString,
