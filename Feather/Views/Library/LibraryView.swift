@@ -11,8 +11,8 @@ import NimbleViews
 
 // MARK: - View
 struct LibraryView: View {
+	@Environment(\.dismiss) private var dismiss
 	@StateObject var downloadManager = DownloadManager.shared
-	@StateObject var updateManager = UpdateManager.shared
 	
 	@State private var _selectedInfoAppPresenting: AnyApp?
 	@State private var _selectedSigningAppPresenting: AnyApp?
@@ -20,8 +20,6 @@ struct LibraryView: View {
 	@State private var _isImportingPresenting = false
 	@State private var _isDownloadingPresenting = false
 	@State private var _alertDownloadString: String = "" // for _isDownloadingPresenting
-	@State private var _updateCheckRotation = 0.0
-	@State private var _isUpdateCheckCompleteVisible = false
 	
 	// MARK: Selection State
 	@State private var _selectedAppUUIDs: Set<String> = []
@@ -62,15 +60,9 @@ struct LibraryView: View {
 		animation: .snappy
 	) private var _importedApps: FetchedResults<Imported>
 	
-	@FetchRequest(
-		entity: AltSource.entity(),
-		sortDescriptors: [NSSortDescriptor(keyPath: \AltSource.name, ascending: true)],
-		animation: .snappy
-	) private var _sources: FetchedResults<AltSource>
-	
 	// MARK: Body
 	var body: some View {
-		NBNavigationView(.localized("Library")) {
+		NBNavigationView("IPA Files") {
 			NBListAdaptable {
 				if
 					!_filteredSignedApps.isEmpty,
@@ -143,7 +135,10 @@ struct LibraryView: View {
 			}
 			.toolbar {
 				ToolbarItem(placement: .topBarLeading) {
-					EditButton()
+					HStack {
+						Button("Done") { dismiss() }
+						EditButton()
+					}
 				}
 				
 				if _editMode.isEditing {
@@ -155,25 +150,6 @@ struct LibraryView: View {
 						_bulkDeleteSelectedApps()
 					}
 				} else {
-					ToolbarItem(placement: .topBarTrailing) {
-						Button {
-							Task {
-								await _checkForUpdates()
-							}
-						} label: {
-							Image(systemName: _isUpdateCheckCompleteVisible ? "checkmark.circle.fill" : "arrow.triangle.2.circlepath")
-								.rotationEffect(.degrees(_updateCheckRotation))
-								.animation(
-									updateManager.isChecking
-										? .linear(duration: 0.8).repeatForever(autoreverses: false)
-										: .default,
-									value: _updateCheckRotation
-								)
-						}
-						.disabled(updateManager.isChecking)
-						.accessibilityLabel(.localized("Check for Updates"))
-					}
-					
 					NBToolbarMenu(
 						systemImage: "plus",
 						style: .icon,
@@ -249,9 +225,6 @@ struct LibraryView: View {
 					_selectedAppUUIDs.removeAll()
 				}
 			}
-			.onChange(of: updateManager.isChecking) { isChecking in
-				_handleUpdateCheckStateChange(isChecking)
-			}
 		}
 	}
 }
@@ -298,36 +271,6 @@ extension LibraryView {
 		}
 		
 		return allApps
-	}
-	
-	private func _checkForUpdates() async {
-		let localApps = _signedApps.map { $0 as AppInfoPresentable } + _importedApps.map { $0 as AppInfoPresentable }
-		await updateManager.checkForUpdates(
-			sources: Array(_sources),
-			localApps: localApps
-		)
-	}
-	
-	private func _handleUpdateCheckStateChange(_ isChecking: Bool) {
-		if isChecking {
-			_isUpdateCheckCompleteVisible = false
-			_updateCheckRotation = 0
-			withAnimation(.linear(duration: 0.8).repeatForever(autoreverses: false)) {
-				_updateCheckRotation = 360
-			}
-		} else {
-			withAnimation(.none) {
-				_updateCheckRotation = 0
-			}
-			
-			_isUpdateCheckCompleteVisible = true
-			Task { @MainActor in
-				try? await Task.sleep(nanoseconds: 900_000_000)
-				if !updateManager.isChecking {
-					_isUpdateCheckCompleteVisible = false
-				}
-			}
-		}
 	}
 }
 

@@ -69,6 +69,9 @@ struct InstallPreviewView: View {
 			if let installer { SafariRepresentableView(url: installer.pageEndpoint).ignoresSafeArea() }
 		}
 		.onReceive(viewModel.$status) { newStatus in
+			if case .completed(.success) = newStatus {
+				RepositoryStore.shared.refreshInstalled()
+			}
 			if _installationMethod == 0 {
 				if case .sendingPayload = newStatus, _serverMethod == 1 {
 					_isWebviewPresenting = false
@@ -118,6 +121,7 @@ struct InstallPreviewView: View {
 		#endif
 		
 		.onDisappear {
+			RepositoryStore.shared.refreshInstalled()
 			progressTask?.cancel()
 			progressTask = nil
 			

@@ -13,29 +13,54 @@ final class RepositoryStore: ObservableObject {
 	static let shared = RepositoryStore()
 	@Published var install: RepositoryInstall?
 
-	@Published private(set) var latest: [URL: [String: AppSourceMetadata]] = [:]
+	@Published private(set) var installed: [InstalledApp] = []
+	private var latest: [URL: [String: AppSourceMetadata]] = [:]
 
-	func refresh(_ records: FetchedResults<AppSourceMetadata>) {
-		var index: [URL: [String: AppSourceMetadata]] = [:]
-		for record in records {
-			guard let url = record.sourceRepositoryURL, let id = record.sourceAppIdentifier else { continue }
-			index[url, default: [:]][id] = record
+	func refreshInstalled() {
+		let fetch: NSFetchRequest<Signed> = Signed.fetchRequest()
+		fetch.sortDescriptors = [NSSortDescriptor(key: "date", ascending: false)]
+		guard let files = try? Storage.shared.context.fetch(fetch) else { return }
+		var metadata: [String: AppSourceMetadata] = [:]
+		latest = [:]
+		for record in Storage.shared.getSourceMetadata() where record.appKind == SourceLinkedAppKind.signed.rawValue {
+			guard let uuid = record.appUUID, let url = record.sourceRepositoryURL,
+				  let id = record.sourceAppIdentifier else { continue }
+			metadata[uuid] = record
+			latest[url, default: [:]][id] = record
 		}
-		latest = index
+
+		let grouped = Dictionary(grouping: files, by: { $0.identifier ?? "" })
+		let sproutID = "io.github.jacktym.LeafHelper"
+		var ids = Set(grouped.keys)
+		ids.insert(sproutID)
+		if let ownID = Bundle.main.bundleIdentifier { ids.insert(ownID) }
+		installed = ids.compactMap { id -> InstalledApp? in
+			let isLeaf = id == Bundle.main.bundleIdentifier
+			guard !id.isEmpty, let version = isLeaf ? Bundle.main.version : LeafInstalledVersion(id) else { return nil }
+			let copies = grouped[id] ?? []
+			let file = copies.first { $0.version == version } ?? copies.first
+			let record = file?.uuid.flatMap { metadata[$0] }
+			let official = id == SproutHandoff.leafID || id == sproutID
+			let url = record?.sourceRepositoryURL ?? file?.source ??
+				(official ? URL(string: "https://raw.githubusercontent.com/JackTYM/Leaf/main/app-repo.json") : nil)
+			return InstalledApp(id: id, name: isLeaf ? Bundle.main.name : file?.name ?? (id == sproutID ? "Sprout" : id),
+								version: version, file: file, sourceURL: url,
+								sourceID: record?.sourceAppIdentifier ?? id)
+		}.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
 	}
 
-	func previousVersion(_ source: SourceAppProvenance) -> String? {
-		latest[source.sourceRepositoryURL]?[source.sourceAppIdentifier]?.sourceAppVersion
+	func installedApp(for source: SourceAppProvenance) -> InstalledApp? {
+		installed.first { $0.sourceURL == source.sourceRepositoryURL && $0.sourceID == source.sourceAppIdentifier }
 	}
 
 	func hasUpdate(_ source: SourceAppProvenance) -> Bool {
-		source.isNewer(than: previousVersion(source))
+		source.isNewer(than: installedApp(for: source)?.version)
 	}
 
-	func start(_ source: SourceAppProvenance) {
+	func start(_ source: SourceAppProvenance, previous preferred: Signed? = nil) {
 		guard install == nil else { return }
-		var previous: Signed?
-		if let uuid = latest[source.sourceRepositoryURL]?[source.sourceAppIdentifier]?.appUUID {
+		var previous = preferred ?? installedApp(for: source)?.file
+		if previous == nil, let uuid = latest[source.sourceRepositoryURL]?[source.sourceAppIdentifier]?.appUUID {
 			let fetch: NSFetchRequest<Signed> = Signed.fetchRequest()
 			fetch.predicate = NSPredicate(format: "uuid == %@", uuid)
 			fetch.fetchLimit = 1
@@ -92,7 +117,7 @@ struct RepositoryInstallView: View {
 		guard options.signingOption == .default,
 			  let certificate = request.previous?.certificate ?? Storage.shared.getCertificate(for: index)
 		else {
-			failure = "Select a signing certificate and use default signing in Settings, or download the app to Library to sign manually."
+			failure = "Select a signing certificate and use default signing in Settings, or use Download Only and sign manually in Library → IPA Files."
 			return
 		}
 

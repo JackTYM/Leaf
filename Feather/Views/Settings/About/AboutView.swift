@@ -53,7 +53,7 @@ struct AboutView: View {
 			.listRowBackground(EmptyView())
 			
 			Section {
-				Text("Leaf is JackTYM’s independent fork of Feather, the iOS app manager created by @claration. Leaf builds on Feather’s signing and installation tools so you can find updates in Sources and tap Update to start the whole process.")
+				Text("Leaf is JackTYM’s independent fork of Feather, the iOS app manager created by @claration. Leaf builds on Feather’s signing and installation tools so you can find updates in Library and tap Update to start the whole process.")
 				Link("Leaf on GitHub", destination: URL(string: "https://github.com/JackTYM/Leaf")!)
 				Link("Original Feather project", destination: URL(string: "https://github.com/claration/feather")!)
 				Link("GPL-3.0 license", destination: URL(string: "https://github.com/JackTYM/Leaf/blob/main/LICENSE")!)

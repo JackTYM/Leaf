@@ -43,14 +43,18 @@ struct DownloadButtonView: View {
 				.compatTransition()
 			} else {
 				let sourceInfo = _sourceProvenance()
+				let installed = sourceInfo.flatMap { store.installedApp(for: $0) }
+				let needsUpdate = sourceInfo.map { store.hasUpdate($0) } ?? false
 				Button {
-					if let sourceInfo {
+					if let installed, !needsUpdate {
+						UIApplication.openApp(with: installed.id)
+					} else if let sourceInfo {
 						store.start(sourceInfo)
 					} else {
 						downloadOnly()
 					}
 				} label: {
-					Text(sourceInfo.map { store.hasUpdate($0) ? "Update" : "Install" } ?? .localized("Get"))
+					Text(needsUpdate ? "Update" : installed != nil ? "Open" : sourceInfo != nil ? "Install" : .localized("Get"))
 						.lineLimit(0)
 						.font(.headline.bold())
 						.foregroundStyle(Color.accentColor)
@@ -60,8 +64,11 @@ struct DownloadButtonView: View {
 						.clipShape(Capsule())
 				}
 				.buttonStyle(.borderless)
-				.disabled(app.currentDownloadUrl == nil)
+				.disabled(app.currentDownloadUrl == nil && installed == nil)
 				.contextMenu {
+					if let sourceInfo, installed != nil, !needsUpdate {
+						Button("Reinstall") { store.start(sourceInfo) }
+					}
 					Button("Download Only") { downloadOnly() }
 				}
 				.compatTransition()

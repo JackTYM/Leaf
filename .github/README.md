@@ -2,7 +2,7 @@
 
 # Leaf
 
-[JackTYM](https://github.com/JackTYM) maintains Leaf as an independent fork of [Feather](https://github.com/claration/feather), created by [@claration](https://github.com/claration). Feather provides the on-device signing and installation tools. Leaf adds an Updates section to Sources and combines downloading, signing, and installation in one tap.
+[JackTYM](https://github.com/JackTYM) maintains Leaf as an independent fork of [Feather](https://github.com/claration/feather), created by [@claration](https://github.com/claration). Feather provides the on-device signing and installation tools. Leaf organizes your installed apps and combines downloading, signing, and installation in one tap.
 
 [Support Feather’s creator on GitHub Sponsors](https://github.com/sponsors/claration). Donations go directly to @claration.
 
@@ -20,9 +20,11 @@ You can also [download the IPA](https://github.com/JackTYM/Leaf/releases/latest/
 
 1. Import your signing certificate and provisioning profile in Leaf and select a working installation method.
 2. Add your repository under **Sources** and tap **Install** on an app. Leaf downloads the IPA, checks its bundle ID, signs it, and opens the installer. Confirm any iOS prompts.
-3. Pull down in **Sources** to refresh. **Updates** compares the repo version with the last signed version in Leaf. If installation was cancelled, retry from the signed copy in Library.
+3. Open **Library → Updates** and tap **Update**. Pull down to check again. Leaf compares repo versions with the versions reported by iOS.
 
-Long-press **Install** for **Download Only**. Manual signing remains available in Library.
+**Library → Installed** shows one entry per installed bundle ID known to Leaf. Leaf checks again when you return to the app. This uses private iOS installation metadata, so apps may be missing if iOS restricts access.
+
+Tap the folder in Library to manage **IPA Files**, including manual imports, signing, and exports. Saved files are separate from installed apps. Long-press **Install** for **Download Only**.
 
 ## Update Leaf using Sprout
 

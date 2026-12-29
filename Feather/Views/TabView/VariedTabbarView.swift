@@ -6,15 +6,14 @@
 //
 
 import SwiftUI
+import CoreData
 
 struct VariedTabbarView: View {
+	@Environment(\.scenePhase) private var phase
 	@ObservedObject private var store = RepositoryStore.shared
 	
-	@FetchRequest(
-		entity: AppSourceMetadata.entity(),
-		sortDescriptors: [NSSortDescriptor(key: "createdAt", ascending: true)],
-		predicate: NSPredicate(format: "appKind == %@", SourceLinkedAppKind.signed.rawValue)
-	) private var records: FetchedResults<AppSourceMetadata>
+	@FetchRequest(entity: Signed.entity(), sortDescriptors: [])
+	private var files: FetchedResults<Signed>
 
 	var body: some View {
 		Group {
@@ -24,8 +23,9 @@ struct VariedTabbarView: View {
 				TabbarView()
 			}
 		}
-		.onAppear { store.refresh(records) }
-		.onChange(of: records.map(\.appUUID)) { _ in store.refresh(records) }
+		.onAppear { store.refreshInstalled() }
+		.onChange(of: files.map(\.uuid)) { _ in store.refreshInstalled() }
+		.onChange(of: phase) { if $0 == .active { store.refreshInstalled() } }
 		.sheet(item: $store.install) { request in
 			RepositoryInstallView(request: request)
 		}
