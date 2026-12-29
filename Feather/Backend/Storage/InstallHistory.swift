@@ -56,3 +56,31 @@ struct InstallHistory: Codable, Equatable {
 		pending[id] = nil
 	}
 }
+
+struct InstallProgressTracker {
+	private var peak = 0.0
+	private var lastAdvance: Date
+	private var missingSince: Date?
+
+	init(now: Date) { lastAdvance = now }
+
+	var fraction: Double { min(1, max(0, (peak - 0.6) / 0.3)) }
+	var hasStarted: Bool { peak > 0 }
+
+	mutating func observe(_ progress: Double?, at now: Date) {
+		guard let progress, progress > 0 else {
+			if hasStarted && missingSince == nil { missingSince = now }
+			return
+		}
+		missingSince = nil
+		if progress > peak {
+			peak = progress
+			lastAdvance = now
+		}
+	}
+
+	func timedOut(at now: Date) -> Bool {
+		if let missingSince { return now.timeIntervalSince(missingSince) >= 60 }
+		return now.timeIntervalSince(lastAdvance) >= 180
+	}
+}

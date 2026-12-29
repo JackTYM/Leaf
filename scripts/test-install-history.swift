@@ -4,6 +4,22 @@ import Foundation
 @main
 enum InstallHistoryTests {
 	static func main() throws {
+		let start = Date()
+		var tracker = InstallProgressTracker(now: start)
+		tracker.observe(0.75, at: start)
+		tracker.observe(nil, at: start.addingTimeInterval(1))
+		precondition(abs(tracker.fraction - 0.5) < 0.001)
+		precondition(!tracker.timedOut(at: start.addingTimeInterval(20)))
+		tracker.observe(0.7, at: start.addingTimeInterval(21))
+		precondition(abs(tracker.fraction - 0.5) < 0.001)
+		precondition(!tracker.timedOut(at: start.addingTimeInterval(65)))
+		tracker.observe(0.85, at: start.addingTimeInterval(170))
+		precondition(!tracker.timedOut(at: start.addingTimeInterval(190)))
+		tracker.observe(0, at: start.addingTimeInterval(191))
+		tracker.observe(nil, at: start.addingTimeInterval(240))
+		precondition(tracker.timedOut(at: start.addingTimeInterval(252)))
+		precondition(InstallProgressTracker(now: start).timedOut(at: start.addingTimeInterval(181)))
+
 		let suite = "LeafTests." + UUID().uuidString
 		let defaults = UserDefaults(suiteName: suite)!
 		defer { defaults.removePersistentDomain(forName: suite) }

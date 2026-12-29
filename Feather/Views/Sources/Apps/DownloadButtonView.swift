@@ -17,6 +17,7 @@ struct DownloadButtonView: View {
 	@ObservedObject private var downloadManager = DownloadManager.shared
 
 	@ObservedObject private var store = RepositoryStore.shared
+	@State private var pendingInstall: InstallReceipt?
 	@State private var downloadProgress: Double = 0
 	@State private var cancellable: AnyCancellable?
 
@@ -69,10 +70,22 @@ struct DownloadButtonView: View {
 					if let sourceInfo, installed != nil, !needsUpdate {
 						Button("Reinstall") { store.start(sourceInfo) }
 					}
+					if let sourceInfo, let receipt = store.pendingInstall(for: sourceInfo) {
+						Button("Mark \(receipt.version) as Installed") { pendingInstall = receipt }
+					}
 					Button("Download Only") { downloadOnly() }
 				}
 				.compatTransition()
 			}
+		}
+		.alert("Confirm Installation", isPresented: Binding(
+			get: { pendingInstall != nil },
+			set: { if !$0 { pendingInstall = nil } }
+		), presenting: pendingInstall) { receipt in
+			Button("Mark as Installed") { store.confirmInstall(receipt) }
+			Button("Cancel", role: .cancel) {}
+		} message: { receipt in
+			Text("Only confirm if you opened \(receipt.name ?? "the app") \(receipt.version) on your Home Screen. Leaf will use this version to check for updates.")
 		}
 		.onAppear(perform: setupObserver)
 		.onDisappear { cancellable?.cancel() }

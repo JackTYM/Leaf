@@ -14,6 +14,12 @@
       "tintColor": "099B77",
       "versions": [
         {
+          "version": "1.0.11",
+          "date": "2026-12-29T19:31:03Z",
+          "size": 16303069,
+          "downloadURL": "https://github.com/JackTYM/Leaf/releases/download/v1.0.11/Leaf.ipa"
+        },
+        {
           "version": "1.0.10",
           "date": "2026-12-29T07:35:34Z",
           "size": 16296841,
@@ -81,10 +87,10 @@
         }
       ],
       "appPermissions": {},
-      "versionDate": "2026-12-29T07:35:34Z",
-      "version": "1.0.10",
-      "size": 16296841,
-      "downloadURL": "https://github.com/JackTYM/Leaf/releases/download/v1.0.10/Leaf.ipa"
+      "versionDate": "2026-12-29T19:31:03Z",
+      "version": "1.0.11",
+      "size": 16303069,
+      "downloadURL": "https://github.com/JackTYM/Leaf/releases/download/v1.0.11/Leaf.ipa"
     },
     {
       "name": "Sprout",

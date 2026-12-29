@@ -8,7 +8,6 @@
 import SwiftUI
 import NimbleViews
 import IDeviceSwift
-import OSLog
 
 // MARK: - View
 struct InstallPreviewView: View {
@@ -34,6 +33,7 @@ struct InstallPreviewView: View {
 	private let installScheme: String?
 	private let onSuccess: (() -> Void)?
 	@State private var unconfirmed = false
+	@State private var confirmInstalled = false
 	@State private var previousVersion: String?
 
 	init(app: AppInfoPresentable, isSharing: Bool = false, installScheme: String? = nil, onSuccess: (() -> Void)? = nil) {
@@ -59,12 +59,12 @@ struct InstallPreviewView: View {
 			if certificateTask != nil {
 				ProgressView("Downloading SSL certificates…")
 			} else if unconfirmed, let server = installer, let package = server.packageUrl {
-				VStack(spacing: 10) {
+				VStack(spacing: 6) {
 					Text("\(app.name ?? "App") \(app.version ?? "")").font(.headline)
-					Text(server.getServerMethod() == 1
-						 ? "Semi Local sent the IPA. Leaf couldn’t verify installation."
-						 : "Fully Local sent the IPA. Leaf couldn’t verify installation.")
-						.font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+					Text("Leaf couldn’t verify this version. Check the Home Screen before retrying.")
+						.font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+					Button("Mark as Installed") { confirmInstalled = true }
+						.buttonStyle(.borderedProminent)
 					HStack {
 						Button("Retry Install") {
 							retryPackage = package
@@ -75,11 +75,12 @@ struct InstallPreviewView: View {
 							#endif
 							retryServer(semiLocal: server.getServerMethod() == 1)
 						}
-						.buttonStyle(.borderedProminent)
+						.buttonStyle(.bordered)
 						ShareLink(item: package) { Label("Export IPA", systemImage: "square.and.arrow.up") }
 							.buttonStyle(.bordered)
 					}
 					Button("Close") { dismiss() }
+						.font(.footnote)
 				}
 				.padding(.horizontal)
 			} else if let updateFile {
@@ -151,6 +152,16 @@ struct InstallPreviewView: View {
 			guard let id = installer?.id, installer?.getServerMethod() == 0 else { return }
 			do { try await Task.sleep(for: .seconds(15)) } catch { return }
 			manifestFailed(id, message: "iOS didn’t request the manifest within 15 seconds. Check the HTTPS certificate and hostname.")
+		}
+		.alert("Mark \(app.name ?? "App") \(app.version ?? "") as installed?", isPresented: $confirmInstalled) {
+			Button("Mark as Installed") {
+				unconfirmed = false
+				viewModel.installProgress = 1
+				viewModel.status = .completed(.success(()))
+			}
+			Button("Cancel", role: .cancel) {}
+		} message: {
+			Text("Only confirm if you opened this version on your Home Screen. Leaf will use it to check for updates.")
 		}
 		.alert("Fully Local couldn’t start", isPresented: $missingTLS) {
 			if retryPackage != nil {
@@ -362,10 +373,10 @@ struct InstallPreviewView: View {
 	}
 
 	@MainActor
-	private func verified(_ scheme: String, ended: Bool) -> Bool {
+	private func verified(_ scheme: String, idle: Bool) -> Bool {
 		if RepositoryStore.registered(scheme) { return true }
 		// An existing copy of the same version cannot prove a reinstall succeeded.
-		guard ended, let target = app.version, !target.isEmpty, target != previousVersion else { return false }
+		guard idle, let target = app.version, !target.isEmpty, target != previousVersion else { return false }
 		return installedVersion() == target
 	}
 
@@ -374,57 +385,35 @@ struct InstallPreviewView: View {
 		viewModel: InstallerStatusViewModel
 	) -> Task<Void, Never> {
 
-		Task.detached(priority: .background) {
-			var hasStarted = false
-			var deadline = Date().addingTimeInterval(180)
-
+		Task { @MainActor in
+			var tracker = InstallProgressTracker(now: Date())
 			while !Task.isCancelled {
-				let rawProgress = await UIApplication.installProgress(for: bundleID) ?? 0.0
+				let raw = UIApplication.installProgress(for: bundleID)
+				let now = Date()
+				tracker.observe(raw, at: now)
+				viewModel.installProgress = tracker.fraction
 
-				if rawProgress > 0 {
-					hasStarted = true
-				}
-
-				let progress = await hasStarted
-					? _normalizeInstallProgress(rawProgress)
-					: 0.0
-
-				Logger.misc.info("Install progress for \(bundleID): \(progress)")
-
-				await MainActor.run {
-					viewModel.installProgress = progress
-				}
-
-				let ended = hasStarted && rawProgress == 0
+				let idle = (raw ?? 0) == 0
 				if let installScheme {
-					// Progress returns to zero on failure too. Wait for this build’s marker.
-					if await !verified(installScheme, ended: ended) {
-						if ended { deadline = min(deadline, Date().addingTimeInterval(15)) }
-						if Date() >= deadline {
-							await MainActor.run {
-								unconfirmed = true
-								viewModel.status = .broken(URLError(.timedOut))
-							}
-							break
+					// iOS can stop reporting progress while it finishes registering the app.
+					if !verified(installScheme, idle: idle) {
+						if tracker.timedOut(at: now) {
+							unconfirmed = true
+							viewModel.status = .broken(URLError(.timedOut))
+							return
 						}
 						try? await Task.sleep(for: .milliseconds(250))
 						continue
 					}
-				}
-				if ended || installScheme != nil {
-					await MainActor.run {
-						viewModel.installProgress = 1.0
-						viewModel.status = .completed(.success(()))
-					}
-					break
+				} else if !tracker.hasStarted || !idle {
+					try? await Task.sleep(for: .milliseconds(50))
+					continue
 				}
 
-				try? await Task.sleep(for: .milliseconds(50))
+				viewModel.installProgress = 1
+				viewModel.status = .completed(.success(()))
+				return
 			}
 		}
-	}
-
-	private func _normalizeInstallProgress(_ rawProgress: Double) -> Double {
-		min(1.0, max(0.0, (rawProgress - 0.6) / 0.3))
 	}
 }

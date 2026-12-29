@@ -59,6 +59,18 @@ final class RepositoryStore: ObservableObject {
 		refreshInstalled()
 	}
 
+	func pendingInstall(for source: SourceAppProvenance) -> InstallReceipt? {
+		history.pending.values.first {
+			$0.sourceURL == source.sourceRepositoryURL && $0.sourceID == source.sourceAppIdentifier
+		}
+	}
+
+	func confirmInstall(_ receipt: InstallReceipt) {
+		guard let id = history.pending.first(where: { $0.value == receipt })?.key else { return }
+		history.confirm(receipt, for: id)
+		refreshInstalled()
+	}
+
 	func forgetInstallation(_ id: String) {
 		history.forget(id)
 		refreshInstalled()
